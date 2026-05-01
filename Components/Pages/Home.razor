@@ -1,0 +1,251 @@
+﻿@page "/"
+@using MUDBLAZORSPRINT2.Assignment
+@using MudBlazor
+@using MudBlazor.Charts
+@inject NavigationManager Navigation
+@inject IDialogService DialogService
+
+<PageTitle>Home</PageTitle>
+@* --- STAT CARDS --- *@
+<MudGrid Spacing="2" Class="mt-2">
+    <MudItem xs="4">
+        @* Click to see all Flagged *@
+        <MudPaper Class="pa-3 text-center" Elevation="3" Style="cursor:pointer"
+                  @onclick='() => NavigateWithFilter("flagged", "true")'>
+            <MudText Typo="Typo.subtitle1">Flagged Employees</MudText>
+            <MudText Typo="Typo.h5" Color="Color.Error">@FlaggedUsersCount</MudText>
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="4">
+        @* Click to see All Users (Reset) *@
+        <MudPaper Class="pa-3 text-center" Elevation="3" Style="cursor:pointer"
+                  @onclick='() => NavigateWithFilter("reset", "")'>
+            <MudText Typo="Typo.subtitle1">Total Employees</MudText>
+            <MudText Typo="Typo.h5">@totalEmployeeCount</MudText>
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="4">
+        @* Click to see only Inactive *@
+        <MudPaper Class="pa-3 text-center" Elevation="3" Style="cursor:pointer"
+                  @onclick='() => NavigateWithFilter("status", "inactive")'>
+            <MudText Typo="Typo.subtitle1">Inactive Users</MudText>
+            <MudText Typo="Typo.h5">@InactiveUsersCount</MudText>
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@* --- CHARTS ROW --- *@
+<MudGrid Spacing="2" Class="mt-4">
+    @* --- BAR CHART (Department Filter) --- *@
+    <MudItem xs="12" md="7">
+        <MudCard Elevation="4" Style="height:420px;">
+            <MudCardHeader>
+                <CardHeaderContent>
+                    <MudText Typo="Typo.h6">Top 3 Inactive Departments</MudText>
+                </CardHeaderContent>
+                <CardHeaderActions>
+                    <MudIconButton Icon="@Icons.Material.Filled.Fullscreen" Color="Color.Primary"
+                                   OnClick="OpenExpandedDepartments" Title="Expand All Departments" />
+                </CardHeaderActions>
+            </MudCardHeader>
+            <MudCardContent>
+                <div style="height:280px; cursor: pointer;">
+                    <MudChart ChartType="ChartType.Bar" ChartLabels="@TopLabels" ChartSeries="@TopSeries"
+                              ChartOptions="@ChartOptions" SelectedIndexChanged="OnBarChartClick" Height="280px" />
+                </div>
+
+            </MudCardContent>
+        </MudCard>
+    </MudItem>
+
+    @* --- DONUT (Severity Filter) --- *@
+    <MudItem xs="12" md="5">
+        <MudCard Elevation="4" Style="height:420px;">
+            <MudCardHeader>
+                <CardHeaderContent>
+                    <MudText Typo="Typo.h6">Flagged Access Overview</MudText>
+                </CardHeaderContent>
+            </MudCardHeader>
+            <MudCardContent>
+                <div style="height:300px;">
+                    <MudChart ChartType="ChartType.Donut" Width="100%" Height="280px" 
+                              ChartSeries="@FlaggedUserDonutData"
+                              ChartLabels="@FlaggedUserLabels" 
+                              SelectedIndexChanged="OnDonutClick">
+                        <CustomGraphics>
+                            <text x="50%" y="50%" class="mud-donut-text mud-typography-h5">Risk</text>
+                        </CustomGraphics>
+                    </MudChart>
+                </div>
+
+            </MudCardContent>
+        </MudCard>
+    </MudItem>
+</MudGrid>
+
+@code {
+
+    private List<(string Dept, int Total)> _deptTotals = new();
+    private List<ChartSeries<double>> TopSeries = new();
+
+    private string[] AllLabels = Array.Empty<string>();
+    private List<ChartSeries<double>> AllSeries = new();
+
+    private ChartOptions ChartOptions = new();
+
+    public int totalEmployeeCount;
+    public int InactiveUsersCount;
+    public int FlaggedUsersCount;
+
+    private string[] TopLabels = Array.Empty<string>();
+    private List<ChartSeries<double>> FlaggedSeries = new();
+    private List<ChartSeries<double>> FlaggedUserDonutData = new();
+
+    private string[] FlaggedUserLabels = new[]
+    {
+        "Danger", "Attention", "Safe"
+    };
+
+    private static readonly string[] DeptColors =
+    {
+        "#E15759", "#F28E2B", "#4E79A7",
+        "#76B7B2", "#59A14F", "#EDC948",
+        "#B07AA1", "#FF9DA7"
+    };
+
+    protected override Task OnInitializedAsync()
+    {
+        var data = new DataMgr();
+    
+        // This will now trigger load() and return the correct count
+        totalEmployeeCount = data.GetTotalEmployeeCount();
+
+        // The rest of your logic...
+        InactiveUsersCount = data.GetInactiveUsersCount();
+
+        var counts = data.GetInactiveUsersPerDepartmentBySeverity();
+
+        _deptTotals = counts
+            .Select(x => (Dept: x.Key, Total: x.Value.Values.Sum()))
+            .OrderByDescending(x => x.Total)
+            .ToList();
+
+        var top3 = _deptTotals.Take(3).ToList();
+
+        TopLabels = top3.Select(x => x.Dept).ToArray();
+
+        // ✅ FIXED: each bar = separate series (NO overlapping / NO color bug)
+        TopSeries = top3.Select(x => new ChartSeries<double>
+        {
+            Name = x.Dept,
+            Data = new double[] { x.Total }
+        }).ToList();
+
+        ChartOptions = new ChartOptions
+        {
+            ChartPalette = top3
+                .Select((x, i) => DeptColors[i % DeptColors.Length])
+                .ToArray()
+        };
+
+        var danger = data.GetDangerousInactiveUsers().Count;
+        var attention = data.GetAttentionUsers().Count;
+        var safe = data.GetSafeInactiveUsers().Count;
+
+        FlaggedUsersCount = danger + attention + safe;
+
+        // Pie chart (IMPORTANT: single series only)
+        FlaggedSeries = new List<ChartSeries<double>>
+        {
+            new ChartSeries<double>
+            {
+                Name = "Risk",
+                Data = new double[] { danger, attention, safe }
+            }
+        };
+
+        // Donut chart
+        FlaggedUserDonutData = new List<ChartSeries<double>>
+        {
+            new ChartSeries<double>
+            {
+                Name = "Risk Breakdown",
+                Data = new double[] { danger, attention, safe }
+            }
+        };
+
+        return Task.CompletedTask;
+    }
+
+    private async Task OpenExpandedDepartments()
+    {
+        await DialogService.ShowAsync<ChartDialog>(
+            "All Departments",
+            new DialogParameters
+            {
+                ["Title"] = "All Departments",
+                ["ChartType"] = ChartType.Bar,
+                ["ChartLabels"] = _deptTotals.Select(x => x.Dept).ToArray(),
+                ["ChartSeries"] = _deptTotals.Select(x => new ChartSeries<double>
+                {
+                    Name = x.Dept,
+                    Data = new double[] { x.Total }
+                }).ToList(),
+                ["ChartOptions"] = new ChartOptions
+                {
+                    ChartPalette = _deptTotals.Select((x, i) => DeptColors[i % DeptColors.Length]).ToArray()
+                }
+            },
+            new DialogOptions
+            {
+                MaxWidth = MaxWidth.ExtraLarge,
+                FullWidth = true,
+                CloseButton = true
+            }
+        );
+    }
+
+    private void NavigateWithFilter(string key, string value)
+    {
+        Navigation.NavigateTo($"/employee?{key}={value}");
+    }
+
+    private void OnBarChartClick(int index)
+    {
+        // This works here because TopLabels is defined in this file
+        if (index >= 0 && index < TopLabels.Length)
+        {
+            var dept = TopLabels[index];
+            Navigation.NavigateTo($"/employee?dept={Uri.EscapeDataString(dept)}");
+        }
+    }
+
+    private void OnDonutClick(int index)
+    {
+        var severity = index switch
+        {
+            0 => "danger",
+            1 => "attention",
+            2 => "safe",
+            _ => ""
+        };
+        
+        if (!string.IsNullOrEmpty(severity))
+            Navigation.NavigateTo($"/employee?severity={severity}");
+    }
+
+    private void OnRiskPieClick(int index)
+    {
+        var severity = index switch
+        {
+            0 => "danger",
+            1 => "attention",
+            2 => "safe",
+            _ => "attention"
+        };
+
+        Navigation.NavigateTo($"/employee?severity={severity}", forceLoad: true);
+    }
+}
