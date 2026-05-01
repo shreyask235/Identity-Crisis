@@ -43,3 +43,4 @@ C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\MyApplication.pdb
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\MyApplication.genruntimeconfig.cache
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\ref\MyApplication.dll
+C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\MyApplication.sourcelink.json
