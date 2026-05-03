@@ -333,36 +333,36 @@ public class DataMgr
     }
 
     public HashSet<string> GetAttentionUsers()
-{
-    load();
+    {
+        load();
 
-    var dangerous = GetDangerousInactiveUsers();
+        var dangerous = GetDangerousInactiveUsers();
 
-    return oge_data
-        .Where(u =>
-            (u.cloudLifecycleState == "inactive" || string.IsNullOrWhiteSpace(u.cloudLifecycleState))
-            && !string.IsNullOrWhiteSpace(u.AccessDisplayName)
-            && !dangerous.Contains(u.Uid))
-        .Select(u => u.Uid)
-        .ToHashSet();
-}
+        return oge_data
+            .Where(u =>
+                (u.cloudLifecycleState == "inactive" || string.IsNullOrWhiteSpace(u.cloudLifecycleState))
+                && !string.IsNullOrWhiteSpace(u.AccessDisplayName)
+                && !dangerous.Contains(u.Uid))
+            .Select(u => u.Uid)
+            .ToHashSet();
+    }
 
-public HashSet<string> GetSafeInactiveUsers()
-{
-    load();
+    public HashSet<string> GetSafeInactiveUsers()
+    {
+        load();
 
-    var dangerous = GetDangerousInactiveUsers();
-    var attention = GetAttentionUsers();
+        var dangerous = GetDangerousInactiveUsers();
+        var attention = GetAttentionUsers();
 
-    return oge_data
-        .Where(u =>
-            (u.cloudLifecycleState == "inactive" || string.IsNullOrWhiteSpace(u.cloudLifecycleState))
-            && !string.IsNullOrWhiteSpace(u.AccessDisplayName)
-            && !dangerous.Contains(u.Uid)
-            && !attention.Contains(u.Uid))
-        .Select(u => u.Uid)
-        .ToHashSet();
-}
+        return oge_data
+            .Where(u =>
+                (u.cloudLifecycleState == "inactive" || string.IsNullOrWhiteSpace(u.cloudLifecycleState))
+                && !string.IsNullOrWhiteSpace(u.AccessDisplayName)
+                && !dangerous.Contains(u.Uid)
+                && !attention.Contains(u.Uid))
+            .Select(u => u.Uid)
+            .ToHashSet();
+    }
 
 
     public List<(string Name, List<string> Systems)> GetInactiveUsersAndSystems()
@@ -395,8 +395,8 @@ public HashSet<string> GetSafeInactiveUsers()
         // Filters for users that are inactive/null status 
         // AND have a non-empty AccessDisplayName
         return oge_data
-            .Where(u => 
-                (string.Equals(u.cloudLifecycleState, "inactive", StringComparison.OrdinalIgnoreCase) 
+            .Where(u =>
+                (string.Equals(u.cloudLifecycleState, "inactive", StringComparison.OrdinalIgnoreCase)
                  || string.IsNullOrWhiteSpace(u.cloudLifecycleState))
                 && !string.IsNullOrWhiteSpace(u.AccessDisplayName))
             .Select(u => u.Uid)
@@ -404,10 +404,12 @@ public HashSet<string> GetSafeInactiveUsers()
     }
 
     public int GetTotalEmployeeCount()
-{
-    load();
-    return oge_data.Select(x => x.Uid).Distinct().Count();
-}
+    {
+        load();
+        // Count unique UIDs to match the unique rows on the employee page
+        return oge_data.Select(x => x.Uid).Distinct().Count();
+    }
+
 
     public Dictionary<string, int> GetInactiveUsersPerDepartment()
     {
@@ -428,31 +430,31 @@ public HashSet<string> GetSafeInactiveUsers()
         return grouped.ToDictionary(g => g.Department, g => g.UserCount);
     }
 
- public List<SystemDetail> GetSystemDetails(string uid, string systemName)
-{
-    load();
+    public List<SystemDetail> GetSystemDetails(string uid, string systemName)
+    {
+        load();
 
-    if (string.IsNullOrWhiteSpace(uid) || string.IsNullOrWhiteSpace(systemName))
-        return new List<SystemDetail>();
+        if (string.IsNullOrWhiteSpace(uid) || string.IsNullOrWhiteSpace(systemName))
+            return new List<SystemDetail>();
 
-    var userStatus = oge_data
-        .Where(e => string.Equals(e.Uid, uid, StringComparison.OrdinalIgnoreCase))
-        .Select(e => e.cloudLifecycleState)
-        .FirstOrDefault() ?? "unknown";
+        var userStatus = oge_data
+            .Where(e => string.Equals(e.Uid, uid, StringComparison.OrdinalIgnoreCase))
+            .Select(e => e.cloudLifecycleState)
+            .FirstOrDefault() ?? "unknown";
 
-    return oge_data
-        .Where(e => string.Equals(e.Uid, uid, StringComparison.OrdinalIgnoreCase)
-                 && string.Equals(e.AccessDisplayName?.Trim(), systemName.Trim(), StringComparison.OrdinalIgnoreCase))
-        .Select(e => new SystemDetail
-        {
-            SourceSystem = string.IsNullOrWhiteSpace(e.AccessSourceName) ? "N/A" : e.AccessSourceName,
-            Access = string.IsNullOrWhiteSpace(e.AccessType) ? "N/A" : e.AccessType,
-            Description = string.IsNullOrWhiteSpace(e.AccessDescription) ? "N/A" : e.AccessDescription,
-            Flagged = string.Equals(userStatus, "inactive", StringComparison.OrdinalIgnoreCase) ? "Yes" : "No",
-            FlagReason = string.Equals(userStatus, "inactive", StringComparison.OrdinalIgnoreCase) ? "User status is inactive" : "User is active"
-        })
-        .ToList();
-}
+        return oge_data
+            .Where(e => string.Equals(e.Uid, uid, StringComparison.OrdinalIgnoreCase)
+                     && string.Equals(e.AccessDisplayName?.Trim(), systemName.Trim(), StringComparison.OrdinalIgnoreCase))
+            .Select(e => new SystemDetail
+            {
+                SourceSystem = string.IsNullOrWhiteSpace(e.AccessSourceName) ? "N/A" : e.AccessSourceName,
+                Access = string.IsNullOrWhiteSpace(e.AccessType) ? "N/A" : e.AccessType,
+                Description = string.IsNullOrWhiteSpace(e.AccessDescription) ? "N/A" : e.AccessDescription,
+                Flagged = string.Equals(userStatus, "inactive", StringComparison.OrdinalIgnoreCase) ? "Yes" : "No",
+                FlagReason = string.Equals(userStatus, "inactive", StringComparison.OrdinalIgnoreCase) ? "User status is inactive" : "User is active"
+            })
+            .ToList();
+    }
     public HashSet<string> GetDangerousInactiveUsers()
     {
         load();

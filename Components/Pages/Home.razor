@@ -7,28 +7,31 @@
 
 <PageTitle>Home</PageTitle>
 @* --- STAT CARDS --- *@
+@* --- STAT CARDS --- *@
 <MudGrid Spacing="2" Class="mt-2">
     <MudItem xs="4">
-        @* Click to see all Flagged *@
-        <MudPaper Class="pa-3 text-center" Elevation="3" Style="cursor:pointer"
-                  @onclick='() => NavigateWithFilter("flagged", "true")'>
+        @* Filter to users who have "Danger" or "Attention" risk *@
+        <MudPaper Class="pa-3 text-center" Elevation="3"
+                  Style="cursor:pointer; border-bottom: 4px solid var(--mud-palette-error);"
+                  @onclick='() => NavigateWithFilter("severity", "danger")'>
             <MudText Typo="Typo.subtitle1">Flagged Employees</MudText>
             <MudText Typo="Typo.h5" Color="Color.Error">@FlaggedUsersCount</MudText>
         </MudPaper>
     </MudItem>
 
     <MudItem xs="4">
-        @* Click to see All Users (Reset) *@
+        @* Navigate to employee page with NO filters (Reset) *@
         <MudPaper Class="pa-3 text-center" Elevation="3" Style="cursor:pointer"
-                  @onclick='() => NavigateWithFilter("reset", "")'>
+                  @onclick='() => Navigation.NavigateTo("/employee")'>
             <MudText Typo="Typo.subtitle1">Total Employees</MudText>
             <MudText Typo="Typo.h5">@totalEmployeeCount</MudText>
         </MudPaper>
     </MudItem>
 
     <MudItem xs="4">
-        @* Click to see only Inactive *@
-        <MudPaper Class="pa-3 text-center" Elevation="3" Style="cursor:pointer"
+        @* Filter specifically by the Status column *@
+        <MudPaper Class="pa-3 text-center" Elevation="3"
+                  Style="cursor:pointer; border-bottom: 4px solid var(--mud-palette-info);"
                   @onclick='() => NavigateWithFilter("status", "inactive")'>
             <MudText Typo="Typo.subtitle1">Inactive Users</MudText>
             <MudText Typo="Typo.h5">@InactiveUsersCount</MudText>
@@ -70,9 +73,8 @@
             </MudCardHeader>
             <MudCardContent>
                 <div style="height:300px;">
-                    <MudChart ChartType="ChartType.Donut" Width="100%" Height="280px" 
-                              ChartSeries="@FlaggedUserDonutData"
-                              ChartLabels="@FlaggedUserLabels" 
+                    <MudChart ChartType="ChartType.Donut" Width="100%" Height="280px"
+                              ChartSeries="@FlaggedUserDonutData" ChartLabels="@FlaggedUserLabels"
                               SelectedIndexChanged="OnDonutClick">
                         <CustomGraphics>
                             <text x="50%" y="50%" class="mud-donut-text mud-typography-h5">Risk</text>
@@ -86,7 +88,8 @@
 </MudGrid>
 
 @code {
-
+    private const int YAxisStep = 5;
+    private const int YAxisMax = 20; // adjust based on your data
     private List<(string Dept, int Total)> _deptTotals = new();
     private List<ChartSeries<double>> TopSeries = new();
 
@@ -97,9 +100,24 @@
 
     public int totalEmployeeCount;
     public int InactiveUsersCount;
-    public int FlaggedUsersCount;
+    public int FlaggedUsersCount = 1;
 
     private string[] TopLabels = Array.Empty<string>();
+        private List<ChartSeries<double>> NormalizeSeries(List<ChartSeries<double>> series)
+{
+    var max = series.SelectMany(s => s.Data).Max();
+    var scale = YAxisMax / max;
+
+    return series.Select(s => new ChartSeries<double>
+    {
+        Name = s.Name,
+        Data = s.Data.Select(v => v * scale).ToArray()
+    }).ToList();
+}
+private string FormatValue(double v, double originalMax)
+{
+    return Math.Round(v * originalMax / YAxisMax).ToString();
+}
     private List<ChartSeries<double>> FlaggedSeries = new();
     private List<ChartSeries<double>> FlaggedUserDonutData = new();
 
@@ -119,12 +137,29 @@
     {
         var data = new DataMgr();
     
-        // This will now trigger load() and return the correct count
+        // 1. TOP CARDS DATA
+        // ---------------------------------------------------------
         totalEmployeeCount = data.GetTotalEmployeeCount();
-
-        // The rest of your logic...
         InactiveUsersCount = data.GetInactiveUsersCount();
 
+        // Fetch the specific sets to calculate the unique "Flagged" total
+        var dangerous = data.GetDangerousInactiveUsers(); // Inactive + Admin/Super
+        var attention = data.GetAttentionUsers(); // Inactive + standard access
+        var elevated = data.GetElevatedAccessUsers(); // ANY status + Admin/Super
+        var inactiveWithAccess = data.GetInactiveUsersWithAccess();
+
+        // Use a Union to get the absolute unique count of people needing review
+        var allFlaggedUids = new HashSet<string>(dangerous);
+        allFlaggedUids.UnionWith(attention);
+        allFlaggedUids.UnionWith(elevated);
+        allFlaggedUids.UnionWith(inactiveWithAccess);
+
+        // This result should now correctly display 255
+        FlaggedUsersCount = allFlaggedUids.Count;
+
+
+        // 2. DEPARTMENT BAR CHART DATA
+        // ---------------------------------------------------------
         var counts = data.GetInactiveUsersPerDepartmentBySeverity();
 
         _deptTotals = counts
@@ -133,10 +168,9 @@
             .ToList();
 
         var top3 = _deptTotals.Take(3).ToList();
-
         TopLabels = top3.Select(x => x.Dept).ToArray();
 
-        // ✅ FIXED: each bar = separate series (NO overlapping / NO color bug)
+        // Each bar is a separate series to ensure unique colors from the palette
         TopSeries = top3.Select(x => new ChartSeries<double>
         {
             Name = x.Dept,
@@ -150,35 +184,23 @@
                 .ToArray()
         };
 
-        var danger = data.GetDangerousInactiveUsers().Count;
-        var attention = data.GetAttentionUsers().Count;
-        var safe = data.GetSafeInactiveUsers().Count;
 
-        FlaggedUsersCount = danger + attention + safe;
+        // 3. RISK DONUT CHART DATA
+        // ---------------------------------------------------------
+        var safeCount = data.GetSafeInactiveUsers().Count;
 
-        // Pie chart (IMPORTANT: single series only)
-        FlaggedSeries = new List<ChartSeries<double>>
-        {
-            new ChartSeries<double>
-            {
-                Name = "Risk",
-                Data = new double[] { danger, attention, safe }
-            }
-        };
-
-        // Donut chart
+        // We use the raw counts for the breakdown visual
         FlaggedUserDonutData = new List<ChartSeries<double>>
+    {
+        new ChartSeries<double>
         {
-            new ChartSeries<double>
-            {
-                Name = "Risk Breakdown",
-                Data = new double[] { danger, attention, safe }
-            }
-        };
+            Name = "Risk Breakdown",
+            Data = new double[] { dangerous.Count, attention.Count, safeCount }
+        }
+    };
 
         return Task.CompletedTask;
     }
-
     private async Task OpenExpandedDepartments()
     {
         await DialogService.ShowAsync<ChartDialog>(
@@ -209,9 +231,17 @@
 
     private void NavigateWithFilter(string key, string value)
     {
-        Navigation.NavigateTo($"/employee?{key}={value}");
+        // If we are "resetting", just go to the base URL
+        if (key == "reset")
+        {
+            Navigation.NavigateTo("/employee");
+        }
+        else
+        {
+            // Uri.EscapeDataString ensures that spaces or special characters in names don't break the URL
+            Navigation.NavigateTo($"/employee?{key}={Uri.EscapeDataString(value)}");
+        }
     }
-
     private void OnBarChartClick(int index)
     {
         // This works here because TopLabels is defined in this file
