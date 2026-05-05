@@ -12,7 +12,7 @@
           "buildMultiTargeting/Microsoft.AspNetCore.App.Internal.Assets.targets": {}
         }
       },
-      "MudBlazor/9.4.0": {
+      "MudBlazor/9.0.0": {
         "type": "package",
         "compile": {
           "lib/net10.0/MudBlazor.dll": {
@@ -58,10 +58,10 @@
         "microsoft.aspnetcore.app.internal.assets.nuspec"
       ]
     },
-    "MudBlazor/9.4.0": {
-      "sha512": "p6BF8zmt4c/yi/hD9hP7yPioUK5loOnif19gwIEANq6I46407QnSu0HTW1NuALC5seRKcWb2pBP5LwC8aBE2Mg==",
+    "MudBlazor/9.0.0": {
+      "sha512": "sXE0gH+yuJe4bkfz0EqFI9LV+9M0ofMoyVUIWohtx1ofXNhV5fsjl/3NBsTzjQsU5y4qdOyBGedybpT1zL5C5g==",
       "type": "package",
-      "path": "mudblazor/9.4.0",
+      "path": "mudblazor/9.0.0",
       "files": [
         ".nupkg.metadata",
         ".signature.p7s",
@@ -82,7 +82,7 @@
         "lib/net8.0/MudBlazor.xml",
         "lib/net9.0/MudBlazor.dll",
         "lib/net9.0/MudBlazor.xml",
-        "mudblazor.9.4.0.nupkg.sha512",
+        "mudblazor.9.0.0.nupkg.sha512",
         "mudblazor.nuspec",
         "staticwebassets/MudBlazor.min.css",
         "staticwebassets/MudBlazor.min.js",
@@ -93,7 +93,7 @@
   "projectFileDependencyGroups": {
     "net10.0": [
       "Microsoft.AspNetCore.App.Internal.Assets >= 10.0.3",
-      "MudBlazor >= 9.*"
+      "MudBlazor >= 9.0.0"
     ]
   },
   "packageFolders": {
@@ -147,7 +147,7 @@
           },
           "MudBlazor": {
             "target": "Package",
-            "version": "[9.*, )"
+            "version": "[9.0.0, )"
           }
         },
         "imports": [

@@ -11,6 +11,7 @@
 @inject NavigationManager Navigation
 @inject ProtectedLocalStorage Storage
 @inject IDialogService DialogService
+@inject DataMgr DataManager
 
 <PageTitle>Employee Access List</PageTitle>
 
@@ -150,6 +151,7 @@ else
                  Filterable="true"
                  QuickFilter="@_quickFilter"
                  Hideable="true"
+                 Clickable="true"
                  RowClick="@RowClicked"
                  Striped="false"
                  Bordered="false"
@@ -177,11 +179,14 @@ else
                     @{
                         bool active = string.Equals(context.Item.cloudLifecycleState, "active",
                                           StringComparison.OrdinalIgnoreCase);
+                        string statusDisplay = string.IsNullOrEmpty(context.Item.cloudLifecycleState)
+                            ? "Unknown"
+                            : string.Concat(char.ToUpper(context.Item.cloudLifecycleState[0]), context.Item.cloudLifecycleState.AsSpan(1).ToString().ToLower());
                     }
                     <MudChip T="string"
                              Color="@(active ? Color.Success : Color.Default)"
                              Size="Size.Small" Variant="Variant.Outlined">
-                        @(context.Item.cloudLifecycleState ?? "Unknown")
+                        @statusDisplay
                     </MudChip>
                 </CellTemplate>
             </TemplateColumn>
@@ -225,6 +230,7 @@ else
                     </MudChip>
                 </CellTemplate>
             </TemplateColumn>
+
 
             <TemplateColumn Title="Flagged" SortBy="@(x => IsFlagged(x) ? 0 : 1)">
                 <CellTemplate>
@@ -336,7 +342,7 @@ else
                 _deptSearchString = dept.ToString();
 
 
-            _dataMgr = new DataMgr();
+            _dataMgr = DataManager;
             DebugData = _dataMgr.GetAccessDebugInfo();
 
             var severityCounts = _dataMgr.GetInactiveUsersPerDepartmentBySeverity();
@@ -517,6 +523,11 @@ else
                 "attention" => IsInactiveWithAccess(x) || x.IsElevatedAccess,
                 "safe"      => !x.IsDangerousInactive && !IsInactiveManager(x)
                                 && !IsInactiveWithAccess(x) && !x.IsElevatedAccess,
+                "flagged"   => x.IsDangerousInactive
+                                || IsInactiveManager(x)
+                                || IsInactiveWithAccess(x)
+                                || x.IsElevatedAccess
+                                || IsManuallyFlagged(x),
                 _           => true
             };
             if (!matchesSeverity) return false;
@@ -535,16 +546,13 @@ else
         return true;
     };
 
-    @code {
     // ... existing variables ...
 
-private void NavigateWithFilter(string key, string value)
-    {
-        Navigation.NavigateTo($"/employee?{key}={value}");
-    }
+    private void NavigateWithFilter(string key, string value)
+        {
+            Navigation.NavigateTo($"/employee?{key}={value}");
+        }
 
-
-}
 
     // ── Row styling ──────────────────────────────────────────────────
 
@@ -563,38 +571,33 @@ private void NavigateWithFilter(string key, string value)
 
     // ── Row click → Details dialog ───────────────────────────────────
 
+    private async Task ShowDetails(ColumnData item)
+{
+    if (_dataMgr is null) return;
+
+    var parameters = new DialogParameters<Details>
+    {
+        { x => x.UserName, item.DisplayName ?? "Unknown" },
+        { x => x.Department, item.Department ?? "N/A" },
+        { x => x.Status, item.cloudLifecycleState ?? "Unknown" },
+        { x => x.Uid, item.Uid ?? "" },
+        { x => x.Systems, GetAccessList(item).ToList() }
+    };
+
+    var options = new DialogOptions
+    {
+        FullWidth = true,
+        MaxWidth = MaxWidth.Large,
+        CloseButton = true,
+        BackdropClick = true
+    };
+
+    // This pops up the Details.razor component
+    await DialogService.ShowAsync<Details>("User Access Details", parameters, options);
+}
+
     private async Task RowClicked(DataGridRowClickEventArgs<ColumnData> args)
     {
-        try
-        {
-            var userAccesses = _dataMgr?.oge_data
-                .Where(x => x.Uid == args.Item.Uid)
-                .ToList() ?? new List<ColumnData>();
-
-            var parameters = new DialogParameters
-            {
-                { "UserName",         args.Item.DisplayName },
-                { "Department",       args.Item.Department },
-                { "Status",           args.Item.cloudLifecycleState },
-                { "Uid",              args.Item.Uid },
-                { "Systems",          args.Item.AccessDisplayName?
-                                          .Split(", ", StringSplitOptions.RemoveEmptyEntries)
-                                          .ToList() ?? new List<string>() },
-                { "AllAccessRecords", userAccesses }
-            };
-
-            var options = new DialogOptions
-            {
-                FullWidth   = true,
-                MaxWidth    = MaxWidth.Large,
-                CloseButton = true
-            };
-
-            await DialogService.ShowAsync<Details>("User Details", parameters, options);
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[Employee] RowClicked failed: {ex.Message}");
-        }
+        await ShowDetails(args.Item);
     }
 }

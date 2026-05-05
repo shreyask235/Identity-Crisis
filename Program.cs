@@ -1,15 +1,16 @@
 using MudBlazor.Services;
 using MyApplication.Components;
+using MUDBLAZORSPRINT2.Assignment;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // --- ALL SERVICE REGISTRATIONS GO HERE (Before builder.Build) ---
 
 // 1. Register the HttpClient with a BaseAddress
-builder.Services.AddScoped(sp => new HttpClient 
-{ 
+builder.Services.AddScoped(sp => new HttpClient
+{
     // MAKE SURE THIS PORT MATCHES YOUR BROWSER URL
-    BaseAddress = new Uri("http://localhost:5039") 
+    BaseAddress = new Uri("http://localhost:5039")
 });
 
 builder.Services.AddServerSideBlazor()
@@ -17,7 +18,10 @@ builder.Services.AddServerSideBlazor()
 // 2. Register MudBlazor
 builder.Services.AddMudServices();
 
-// 3. Register Razor Components
+// 3. Register DataMgr for CSV file access
+builder.Services.AddScoped<DataMgr>();
+
+// 4. Register Razor Components
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
@@ -27,7 +31,7 @@ builder.Services.AddRazorComponents()
 // Remove the AddProtectedBrowserStorage() line entirely
 
 // --- THE BUILDING LINE (The point of no return) ---
-var app = builder.Build(); 
+var app = builder.Build();
 
 // --- CONFIGURATION GOES HERE (After builder.Build) ---
 

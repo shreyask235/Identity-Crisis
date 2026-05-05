@@ -4,24 +4,42 @@
 @using MudBlazor.Charts
 @inject NavigationManager Navigation
 @inject IDialogService DialogService
+@inject DataMgr data
+
+<style>
+    .mud-charts-yaxis { opacity: 1 !important; visibility: visible !important; }
+    .mud-charts-yaxis text { opacity: 1 !important; visibility: visible !important; }
+
+    .mud-chart-root svg text { opacity: 1 !important; visibility: visible !important; }
+    .mud-chart-root svg g { opacity: 1 !important; visibility: visible !important; }
+
+    .mud-chart-root {
+        height: 100% !important;
+        margin: auto;
+    }
+
+    .mud-chart-root svg {
+        display: block;
+        margin: auto;
+    }
+</style>
 
 <PageTitle>Home</PageTitle>
-@* --- STAT CARDS --- *@
-@* --- STAT CARDS --- *@
+
 <MudGrid Spacing="2" Class="mt-2">
+
     <MudItem xs="4">
-        @* Filter to users who have "Danger" or "Attention" risk *@
         <MudPaper Class="pa-3 text-center" Elevation="3"
                   Style="cursor:pointer; border-bottom: 4px solid var(--mud-palette-error);"
-                  @onclick='() => NavigateWithFilter("severity", "danger")'>
+                  @onclick='() => NavigateWithFilter("severity", "flagged")'>
             <MudText Typo="Typo.subtitle1">Flagged Employees</MudText>
             <MudText Typo="Typo.h5" Color="Color.Error">@FlaggedUsersCount</MudText>
         </MudPaper>
     </MudItem>
 
     <MudItem xs="4">
-        @* Navigate to employee page with NO filters (Reset) *@
-        <MudPaper Class="pa-3 text-center" Elevation="3" Style="cursor:pointer"
+        <MudPaper Class="pa-3 text-center" Elevation="3"
+                  Style="cursor:pointer"
                   @onclick='() => Navigation.NavigateTo("/employee")'>
             <MudText Typo="Typo.subtitle1">Total Employees</MudText>
             <MudText Typo="Typo.h5">@totalEmployeeCount</MudText>
@@ -29,137 +47,138 @@
     </MudItem>
 
     <MudItem xs="4">
-        @* Filter specifically by the Status column *@
         <MudPaper Class="pa-3 text-center" Elevation="3"
                   Style="cursor:pointer; border-bottom: 4px solid var(--mud-palette-info);"
-                  @onclick='() => NavigateWithFilter("status", "inactive")'>
+                  @onclick='() => NavigateWithFilter("status", "Inactive")'>
             <MudText Typo="Typo.subtitle1">Inactive Users</MudText>
             <MudText Typo="Typo.h5">@InactiveUsersCount</MudText>
         </MudPaper>
     </MudItem>
+
 </MudGrid>
 
-@* --- CHARTS ROW --- *@
+<!-- ================= DASHBOARD ================= -->
 <MudGrid Spacing="2" Class="mt-4">
-    @* --- BAR CHART (Department Filter) --- *@
-    <MudItem xs="12" md="7">
-        <MudCard Elevation="4" Style="height:420px;">
+
+    <!-- BAR CHART -->
+    <MudItem xs="12" md="8">
+        <MudCard Elevation="4" Style="height:650px;">
+
             <MudCardHeader>
                 <CardHeaderContent>
                     <MudText Typo="Typo.h6">Top 3 Inactive Departments</MudText>
                 </CardHeaderContent>
+
                 <CardHeaderActions>
-                    <MudIconButton Icon="@Icons.Material.Filled.Fullscreen" Color="Color.Primary"
-                                   OnClick="OpenExpandedDepartments" Title="Expand All Departments" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Fullscreen"
+                                   Color="Color.Primary"
+                                   OnClick="OpenExpandedDepartments" />
                 </CardHeaderActions>
             </MudCardHeader>
-            <MudCardContent>
-                <div style="height:280px; cursor: pointer;">
-                    <MudChart ChartType="ChartType.Bar" ChartLabels="@TopLabels" ChartSeries="@TopSeries"
-                              ChartOptions="@ChartOptions" SelectedIndexChanged="OnBarChartClick" Height="280px" />
+
+            <MudCardContent Style="height:calc(100% - 64px); display:flex; align-items:center; justify-content:center;">
+
+                <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center;">
+
+                    <MudChart ChartType="ChartType.Bar"
+                              ChartLabels="@TopLabels"
+                              ChartSeries="@TopSeries"
+                              ChartOptions="@BarOptions"
+                              SelectedIndexChanged="OnBarChartClick"
+                              Style="width:100%; height:100%;" />
+
                 </div>
 
             </MudCardContent>
+
         </MudCard>
     </MudItem>
 
-    @* --- DONUT (Severity Filter) --- *@
-    <MudItem xs="12" md="5">
-        <MudCard Elevation="4" Style="height:420px;">
+    <!-- DONUT -->
+    <MudItem xs="12" md="4">
+        <MudCard Elevation="4" Style="height:650px;">
+
             <MudCardHeader>
                 <CardHeaderContent>
                     <MudText Typo="Typo.h6">Flagged Access Overview</MudText>
                 </CardHeaderContent>
             </MudCardHeader>
-            <MudCardContent>
-                <div style="height:300px;">
-                    <MudChart ChartType="ChartType.Donut" Width="100%" Height="280px"
-                              ChartSeries="@FlaggedUserDonutData" ChartLabels="@FlaggedUserLabels"
-                              SelectedIndexChanged="OnDonutClick">
-                        <CustomGraphics>
-                            <text x="50%" y="50%" class="mud-donut-text mud-typography-h5">Risk</text>
-                        </CustomGraphics>
-                    </MudChart>
-                </div>
 
+            <MudCardContent>
+                <div style="height:400px; display:flex; align-items:center; justify-content:center;">
+
+                    <MudChart ChartType="ChartType.Donut"
+                              Width="100%"
+                              Height="350px"
+                              ChartSeries="@FlaggedUserDonutData"
+                              ChartLabels="@FlaggedUserLabels"
+                              ChartOptions="@DonutOptions"
+                              @bind-SelectedIndex="_donutSelectedIndex">
+
+                        <CustomGraphics>
+                            <text x="50%" y="50%"
+                                  text-anchor="middle"
+                                  dominant-baseline="middle"
+                                  fill="white"
+                                  style="font-size:22px; font-weight:600;">
+                                Risk
+                            </text>
+                        </CustomGraphics>
+
+                    </MudChart>
+
+                </div>
             </MudCardContent>
+
         </MudCard>
     </MudItem>
+
 </MudGrid>
 
 @code {
-    private const int YAxisStep = 5;
-    private const int YAxisMax = 20; // adjust based on your data
+
     private List<(string Dept, int Total)> _deptTotals = new();
     private List<ChartSeries<double>> TopSeries = new();
-
-    private string[] AllLabels = Array.Empty<string>();
-    private List<ChartSeries<double>> AllSeries = new();
-
-    private ChartOptions ChartOptions = new();
+    private BarChartOptions BarOptions = new();
+    private ChartOptions DonutOptions = new();
 
     public int totalEmployeeCount;
     public int InactiveUsersCount;
     public int FlaggedUsersCount = 1;
 
     private string[] TopLabels = Array.Empty<string>();
-        private List<ChartSeries<double>> NormalizeSeries(List<ChartSeries<double>> series)
-{
-    var max = series.SelectMany(s => s.Data).Max();
-    var scale = YAxisMax / max;
-
-    return series.Select(s => new ChartSeries<double>
-    {
-        Name = s.Name,
-        Data = s.Data.Select(v => v * scale).ToArray()
-    }).ToList();
-}
-private string FormatValue(double v, double originalMax)
-{
-    return Math.Round(v * originalMax / YAxisMax).ToString();
-}
-    private List<ChartSeries<double>> FlaggedSeries = new();
     private List<ChartSeries<double>> FlaggedUserDonutData = new();
 
-    private string[] FlaggedUserLabels = new[]
-    {
-        "Danger", "Attention", "Safe"
-    };
+    private string[] FlaggedUserLabels = new[] { "Danger", "Attention", "Normal" };
 
     private static readonly string[] DeptColors =
-    {
-        "#E15759", "#F28E2B", "#4E79A7",
-        "#76B7B2", "#59A14F", "#EDC948",
-        "#B07AA1", "#FF9DA7"
-    };
+{
+    "#E15759", "#F28E2B", "#4E79A7",
+    "#76B7B2", "#59A14F", "#EDC948",
+    "#B07AA1", "#FF9DA7",
+    "#9C755F", "#BAB0AC",
+    "#1F77B4", "#FF7F0E",
+    "#2CA02C", "#D62728",
+    "#9467BD", "#8C564B"
+};
 
     protected override Task OnInitializedAsync()
     {
-        var data = new DataMgr();
-    
-        // 1. TOP CARDS DATA
-        // ---------------------------------------------------------
         totalEmployeeCount = data.GetTotalEmployeeCount();
         InactiveUsersCount = data.GetInactiveUsersCount();
 
-        // Fetch the specific sets to calculate the unique "Flagged" total
-        var dangerous = data.GetDangerousInactiveUsers(); // Inactive + Admin/Super
-        var attention = data.GetAttentionUsers(); // Inactive + standard access
-        var elevated = data.GetElevatedAccessUsers(); // ANY status + Admin/Super
+        var dangerous = data.GetDangerousInactiveUsers();
+        var attention = data.GetAttentionUsers();
+        var elevated = data.GetElevatedAccessUsers();
         var inactiveWithAccess = data.GetInactiveUsersWithAccess();
 
-        // Use a Union to get the absolute unique count of people needing review
         var allFlaggedUids = new HashSet<string>(dangerous);
         allFlaggedUids.UnionWith(attention);
         allFlaggedUids.UnionWith(elevated);
         allFlaggedUids.UnionWith(inactiveWithAccess);
 
-        // This result should now correctly display 255
         FlaggedUsersCount = allFlaggedUids.Count;
 
-
-        // 2. DEPARTMENT BAR CHART DATA
-        // ---------------------------------------------------------
         var counts = data.GetInactiveUsersPerDepartmentBySeverity();
 
         _deptTotals = counts
@@ -168,56 +187,76 @@ private string FormatValue(double v, double originalMax)
             .ToList();
 
         var top3 = _deptTotals.Take(3).ToList();
-        TopLabels = top3.Select(x => x.Dept).ToArray();
 
-        // Each bar is a separate series to ensure unique colors from the palette
-        TopSeries = top3.Select(x => new ChartSeries<double>
+        // =====================================================
+        // ✅ FIXED LEGEND = DEPARTMENTS
+        // =====================================================
+
+        TopLabels = new[] { "Departments" };
+
+        TopSeries = top3.Select((x, i) => new ChartSeries<double>
         {
-            Name = x.Dept,
+            Name = x.Dept,                 // ✔ legend = department name
             Data = new double[] { x.Total }
         }).ToList();
 
-        ChartOptions = new ChartOptions
+        BarOptions = new BarChartOptions
         {
             ChartPalette = top3
                 .Select((x, i) => DeptColors[i % DeptColors.Length])
-                .ToArray()
+                .ToArray(),
+
+            YAxisTitle = "Inactive Users",
+            YAxisTicks = 5,
+            YAxisLines = true,
         };
 
+        int dangerCount = dangerous.Count;
+        int attentionCount = allFlaggedUids.Except(dangerous).Count();
+        int normalCount = totalEmployeeCount - allFlaggedUids.Count;
 
-        // 3. RISK DONUT CHART DATA
-        // ---------------------------------------------------------
-        var safeCount = data.GetSafeInactiveUsers().Count;
-
-        // We use the raw counts for the breakdown visual
         FlaggedUserDonutData = new List<ChartSeries<double>>
-    {
-        new ChartSeries<double>
         {
-            Name = "Risk Breakdown",
-            Data = new double[] { dangerous.Count, attention.Count, safeCount }
-        }
-    };
+            new ChartSeries<double>
+            {
+                Name = "Risk Breakdown",
+                Data = new double[] { dangerCount, attentionCount, normalCount }
+            }
+        };
+
+        DonutOptions = new ChartOptions
+        {
+            ChartPalette = new[] { "#E15759", "#EDC948", "#59A14F" }
+        };
 
         return Task.CompletedTask;
     }
+
     private async Task OpenExpandedDepartments()
     {
-        await DialogService.ShowAsync<ChartDialog>(
+        await DialogService.ShowAsync<BarChartDialog>(
             "All Departments",
             new DialogParameters
             {
                 ["Title"] = "All Departments",
                 ["ChartType"] = ChartType.Bar,
-                ["ChartLabels"] = _deptTotals.Select(x => x.Dept).ToArray(),
+                ["ChartLabels"] = new[] { "Departments" },
+
                 ["ChartSeries"] = _deptTotals.Select(x => new ChartSeries<double>
                 {
                     Name = x.Dept,
                     Data = new double[] { x.Total }
                 }).ToList(),
-                ["ChartOptions"] = new ChartOptions
+
+                ["ChartOptions"] = new BarChartOptions
                 {
-                    ChartPalette = _deptTotals.Select((x, i) => DeptColors[i % DeptColors.Length]).ToArray()
+                    ChartPalette = _deptTotals
+                        .Select((x, i) => DeptColors[i % DeptColors.Length])
+                        .ToArray(),
+
+                    YAxisTitle = "Inactive Users",
+                    YAxisTicks = 5,
+                    YAxisLines = true
                 }
             },
             new DialogOptions
@@ -231,51 +270,36 @@ private string FormatValue(double v, double originalMax)
 
     private void NavigateWithFilter(string key, string value)
     {
-        // If we are "resetting", just go to the base URL
-        if (key == "reset")
-        {
-            Navigation.NavigateTo("/employee");
-        }
-        else
-        {
-            // Uri.EscapeDataString ensures that spaces or special characters in names don't break the URL
-            Navigation.NavigateTo($"/employee?{key}={Uri.EscapeDataString(value)}");
-        }
+        Navigation.NavigateTo($"/employee?{key}={Uri.EscapeDataString(value)}");
     }
+
     private void OnBarChartClick(int index)
     {
-        // This works here because TopLabels is defined in this file
-        if (index >= 0 && index < TopLabels.Length)
+        if (index >= 0 && index < _deptTotals.Count)
+            Navigation.NavigateTo($"/employee?dept={Uri.EscapeDataString(_deptTotals[index].Dept)}");
+    }
+
+    private int _donutSelectedIndexBacking = -1;
+
+    private int _donutSelectedIndex
+    {
+        get => _donutSelectedIndexBacking;
+        set
         {
-            var dept = TopLabels[index];
-            Navigation.NavigateTo($"/employee?dept={Uri.EscapeDataString(dept)}");
+            _donutSelectedIndexBacking = value;
+
+            if (value < 0) return;
+
+            var severity = value switch
+            {
+                0 => "danger",
+                1 => "attention",
+                2 => "safe",
+                _ => ""
+            };
+
+            if (!string.IsNullOrEmpty(severity))
+                Navigation.NavigateTo($"/employee?severity={severity}");
         }
-    }
-
-    private void OnDonutClick(int index)
-    {
-        var severity = index switch
-        {
-            0 => "danger",
-            1 => "attention",
-            2 => "safe",
-            _ => ""
-        };
-        
-        if (!string.IsNullOrEmpty(severity))
-            Navigation.NavigateTo($"/employee?severity={severity}");
-    }
-
-    private void OnRiskPieClick(int index)
-    {
-        var severity = index switch
-        {
-            0 => "danger",
-            1 => "attention",
-            2 => "safe",
-            _ => "attention"
-        };
-
-        Navigation.NavigateTo($"/employee?severity={severity}", forceLoad: true);
     }
 }

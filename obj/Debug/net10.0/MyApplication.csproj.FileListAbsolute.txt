@@ -23,9 +23,6 @@ C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\scopedcss\Components\Layout\ReconnectModal.razor.rz.scp.css
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\scopedcss\bundle\MyApplication.styles.css
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\scopedcss\projectbundle\MyApplication.bundle.scp.css
-C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\compressed\tzxjg6is5z-{0}-6x2ajsl5c8-6x2ajsl5c8.gz
-C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\compressed\0wz98yz2xy-{0}-jolev99wdd-jolev99wdd.gz
-C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\compressed\o7k4cxtn0u-{0}-h82a7aihv0-h82a7aihv0.gz
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\compressed\no6ebgkhyg-{0}-2jeq8efc6q-2jeq8efc6q.gz
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\compressed\kbe1wqb5v4-{0}-ycbzh0sbjd-ycbzh0sbjd.gz
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\compressed\jh9ljqw7cj-{0}-ax6tuj8tun-ax6tuj8tun.gz
@@ -44,3 +41,6 @@ C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\MyApplication.genruntimeconfig.cache
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\ref\MyApplication.dll
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\MyApplication.sourcelink.json
+C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\compressed\tzxjg6is5z-{0}-s4zos59mq5-s4zos59mq5.gz
+C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\compressed\0wz98yz2xy-{0}-j29g2c66q6-j29g2c66q6.gz
+C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\compressed\o7k4cxtn0u-{0}-uushf8oa0c-uushf8oa0c.gz

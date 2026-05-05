@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Hosting;
 
 public struct ColumnData
 {
@@ -76,6 +77,14 @@ public class SystemDetail
 public class DataMgr
 {
     public List<ColumnData> oge_data = new List<ColumnData>();
+    private readonly IWebHostEnvironment _webHostEnvironment;
+    private string _csvFilePath = string.Empty;
+
+    public DataMgr(IWebHostEnvironment webHostEnvironment)
+    {
+        _webHostEnvironment = webHostEnvironment;
+        _csvFilePath = Path.Combine(_webHostEnvironment.ContentRootPath, "Francis Tuttle Identities_Basic.csv");
+    }
 
     private static bool IsEmployeeBaseAccess(string? accessName)
     {
@@ -97,7 +106,13 @@ public class DataMgr
     {
         if (oge_data.Count == 0)
         {
-            using (StreamReader reader = new StreamReader("Francis Tuttle Identities_Basic.csv"))
+            if (!File.Exists(_csvFilePath))
+            {
+                Console.WriteLine($"CSV file not found at: {_csvFilePath}");
+                return;
+            }
+
+            using (StreamReader reader = new StreamReader(_csvFilePath))
             {
                 string header = reader.ReadLine();
 
