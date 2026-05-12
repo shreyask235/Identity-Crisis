@@ -1,24 +1,22 @@
-
-
 .upload-page {
     background: #1a1e2d;
     min-height: 100vh;
-    padding: 2.5rem;
+    padding: 4rem;
     font-family: 'Inter', sans-serif;
     color: #ffffff;
 }
 
 .upload-subtitle {
-    font-size: 12px;
+    font-size: 15px;
     color: #6b7a9a;
-    margin-bottom: 4px;
+    margin-bottom: 6px;
 }
 
 .upload-title {
-    font-size: 22px;
+    font-size: 32px;
     font-weight: 600;
     color: #ffffff;
-    margin-bottom: 2rem;
+    margin-bottom: 2.5rem;
     letter-spacing: -0.01em;
 }
 
@@ -26,32 +24,32 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     background: #252a3a;
-    border-radius: 12px;
+    border-radius: 16px;
     overflow: hidden;
-    max-width: 720px;
-    min-height: 380px;
+    max-width: 1000px;
+    min-height: 520px;
 }
 
 .upload-left {
-    padding: 2.5rem;
+    padding: 3.5rem;
     border-right: 1px solid #2e3650;
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: 2rem;
     justify-content: center;
 }
 
 .upload-right {
-    padding: 2.5rem;
+    padding: 3.5rem;
     background: #1f2436;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-.field { display: flex; flex-direction: column; gap: 8px; }
+.field { display: flex; flex-direction: column; gap: 10px; }
 .field label {
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 500;
     letter-spacing: 0.05em;
     text-transform: uppercase;
@@ -61,29 +59,29 @@
 .file-pick {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 16px 18px;
+    gap: 14px;
+    padding: 22px 24px;
     background: #161b29;
     border: 1px dashed #2e3650;
-    border-radius: 9px;
+    border-radius: 12px;
     color: #ffffff;
-    font-size: 14px;
+    font-size: 16px;
     font-family: 'Inter', sans-serif;
     cursor: pointer;
     transition: border-color 0.15s, color 0.15s;
 }
 .file-pick:hover { border-color: #3ecf8e; color: #3ecf8e; }
-.file-pick i { font-size: 20px; }
+.file-pick i { font-size: 26px; }
 
 .upload-btn {
     width: 100%;
-    padding: 14px 16px;
-    font-size: 14px;
+    padding: 18px 20px;
+    font-size: 16px;
     font-weight: 600;
     background: #3ecf8e;
     color: #0d1f16;
     border: none;
-    border-radius: 9px;
+    border-radius: 12px;
     cursor: pointer;
     font-family: 'Inter', sans-serif;
     transition: opacity 0.15s;
@@ -92,12 +90,12 @@
 .upload-btn:hover:not(:disabled) { opacity: 0.85; }
 
 .status-msg {
-    font-size: 13px;
-    padding: 10px 14px;
-    border-radius: 8px;
+    font-size: 15px;
+    padding: 14px 18px;
+    border-radius: 10px;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
 }
 .status-msg.ready {
     background: rgba(62,207,142,0.1);
@@ -110,21 +108,21 @@
     border: 1px solid rgba(224,92,138,0.2);
 }
 
-.preview { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.preview { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 24px; }
 .icon-ring {
-    width: 110px; height: 110px; border-radius: 50%;
+    width: 150px; height: 150px; border-radius: 50%;
     background: #161b29; border: 1px solid #2e3650;
     display: flex; align-items: center; justify-content: center;
 }
 .icon-ring i {
-    font-size: 48px;
+    font-size: 64px;
     color: #3ecf8e;
 }
-.prev-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7a9a; }
+.prev-lbl { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7a9a; }
 .file-badge {
-    font-size: 13px; font-weight: 500; color: #3ecf8e;
+    font-size: 15px; font-weight: 500; color: #3ecf8e;
     background: rgba(62,207,142,0.1);
     border: 1px solid rgba(62,207,142,0.25);
-    border-radius: 100px; padding: 6px 20px;
-    max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    border-radius: 100px; padding: 8px 28px;
+    max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }

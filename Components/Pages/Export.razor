@@ -1,31 +1,51 @@
 @page "/export"
 @using MudBlazor
 @using MUDBLAZORSPRINT2.Assignment
+@using QuestPDF.Fluent
+@using QuestPDF.Elements.Table
+@using QuestPDF.Helpers
+@using QuestPDF.Infrastructure
 @inject IJSRuntime JS
-@inject ExportService ExportService
+@inject DataMgr data
+@inject AppState AppState
 @rendermode InteractiveServer
-@inject AppState AppState 
+
+<PageTitle>Export</PageTitle>
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="mt-8">
     <MudPaper Elevation="3" Class="pa-0" Style="border-radius: 16px; overflow: hidden; background-color: #1a1c2e;">
         <MudGrid Spacing="0">
             <MudItem xs="12" md="7" Class="pa-10">
-                <MudText Typo="Typo.h5" Style="color: white;"><b>Export File</b></MudText>
-                <MudTextField @bind-Value="FileName" Label="File Name" Variant="Variant.Outlined" Margin="Margin.Dense" Style="color: white; background-color: #252945;" Class="mt-8" />
+                <MudText Typo="Typo.h5" Style="color: white;"><b>Export Report</b></MudText>
+
+                <MudTextField @bind-Value="FileName" Label="File Name" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              Style="color: white; background-color: #252945;" Class="mt-8" />
+
                 <div class="mt-10">
-                    <MudButton OnClick="DownloadFile" Variant="Variant.Filled" Color="Color.Primary" Disabled="@_processing" Size="Size.Large" Style="text-transform:none; min-width: 160px; font-weight: bold;">
-                        @(_processing ? "Generating..." : "Download")
+                    <MudButton Variant="Variant.Filled" Disabled="_processing"
+                               StartIcon="@Icons.Material.Filled.PictureAsPdf" OnClick="DownloadPdf">
+                        @(_processing ? "Generating…" : "Download PDF Report")
                     </MudButton>
                 </div>
+
+                @if (!string.IsNullOrEmpty(_statusMessage))
+                {
+                    <MudAlert Severity="@_alertSeverity" Class="mt-4">@_statusMessage</MudAlert>
+                }
             </MudItem>
 
             <MudItem xs="12" md="5" Class="pa-10" Style="background-color: #161829; border-left: 1px solid #2d314d;">
                 <div class="d-flex flex-column align-center mt-4">
-                    <MudText Style="color: white;"><b>@(FileName).pdf</b></MudText>
-                    <div class="pa-8 ma-6 d-flex align-center justify-center" Style="background-color: white; border-radius: 20px; width: 140px; height: 140px;">
-                        <MudIcon Icon="@Icons.Custom.FileFormats.FilePdf" Size="Size.Large" Style="font-size: 4rem; color: #E53935;" />
+                    <MudText Style="color: white;"><b>@($"{FileName}.pdf")</b></MudText>
+                    <div class="pa-8 ma-6 d-flex align-center justify-center"
+                         Style="background-color: white; border-radius: 20px; width: 140px; height: 140px;">
+                        <MudIcon Icon="@Icons.Custom.FileFormats.FilePdf" Style="font-size: 4rem; color: #E53935;" />
                     </div>
-                    <MudText Style="color: #f65e8d;">Items for export: @AppState.EmployeeData.Count()</MudText>
+                    <MudText Style="color: #aaa; font-size: 13px;" Class="mb-1">Includes:</MudText>
+                    <MudText Style="color: #f65e8d;">@data.EmployeeList.Select(x => x.Uid).Distinct().Count() employees
+                    </MudText>
+                    <MudText Style="color: #f6a05e;">@_flaggedCount flagged users</MudText>
+                    <MudText Style="color: #7eb8f7;">Department breakdown + risk summary</MudText>
                 </div>
             </MudItem>
         </MudGrid>
@@ -33,40 +53,401 @@
 </MudContainer>
 
 @code {
-    private string FileName = "Identity_Export";
+    private string FileName = "Employee_Report";
     private bool _processing = false;
+    private string _statusMessage = "";
+    private Severity _alertSeverity = Severity.Success;
+    private int _flaggedCount = 0;
 
-    private async Task DownloadFile()
+    protected override void OnInitialized()
     {
-        if (AppState.EmployeeData == null || !AppState.EmployeeData.Any())
-        {
-            await JS.InvokeVoidAsync("alert", "AppState is empty! Did you go back to the upload page by mistake?");
-            return;
-        }
+        // Pre-compute flagged count for the preview
+        var dangerous = data.GetDangerousInactiveUsers();
+        var attention = data.GetAttentionUsers();
+        var elevated = data.GetElevatedAccessUsers();
+        var inactiveWithAccess = data.GetInactiveUsersWithAccess();
 
+        var all = new HashSet<string>(dangerous);
+        all.UnionWith(attention);
+        all.UnionWith(elevated);
+        all.UnionWith(inactiveWithAccess);
+        all.UnionWith(data.GetManualFlags());
+        _flaggedCount = all.Count;
+    }
+
+    private async Task DownloadPdf()
+    {
         _processing = true;
-        StateHasChanged(); // Force button to show "Generating..."
+        _statusMessage = "";
+        StateHasChanged();
 
         try
         {
-            await Task.Delay(100); // Give UI time to update
-            byte[] pdfBytes = ExportService.GenerateEmployeePdf(AppState.EmployeeData, FileName);
-            
-            if (pdfBytes != null && pdfBytes.Length > 0)
+            QuestPDF.Settings.License = LicenseType.Community;
+            QuestPDF.Settings.EnableDebugging = true;
+
+            // ── Gather all data up front ──────────────────────────────────
+            var employees = data.EmployeeList;
+
+            var dangerous = data.GetDangerousInactiveUsers();
+            var attention = data.GetAttentionUsers();
+            var elevated = data.GetElevatedAccessUsers();
+            var inactiveAccess = data.GetInactiveUsersWithAccess();
+            var manualFlags = data.GetManualFlags().ToHashSet();
+
+            var allFlagged = new HashSet<string>(dangerous);
+            allFlagged.UnionWith(attention);
+            allFlagged.UnionWith(elevated);
+            allFlagged.UnionWith(inactiveAccess);
+            allFlagged.UnionWith(manualFlags);
+
+            // Deduplicated employee rows
+            var uniqueEmployees = employees
+                .GroupBy(e => e.Uid)
+                .Select(g => g.First())
+                .ToList();
+
+            // Flagged employees with reason
+            var flaggedRows = uniqueEmployees
+                .Where(e => allFlagged.Contains(e.Uid))
+                .Select(e =>
+                {
+                    var reasons = new List<string>();
+                    if (dangerous.Contains(e.Uid)) reasons.Add("Dangerous inactive");
+                    if (elevated.Contains(e.Uid)) reasons.Add("Elevated access");
+                    if (attention.Contains(e.Uid)) reasons.Add("Inactive with access");
+                    if (manualFlags.Contains(e.Uid)) reasons.Add("Manually flagged");
+                    return (Employee: e, Reason: string.Join(", ", reasons));
+                })
+                .ToList();
+
+            // Department inactive breakdown
+            var deptBreakdown = data.GetInactiveUsersPerDepartment()
+                .OrderByDescending(x => x.Value)
+                .Take(10)
+                .ToList();
+
+            int maxDeptCount = deptBreakdown.Any() ? deptBreakdown.Max(x => x.Value) : 1;
+
+            // Risk counts for summary
+            int dangerCount = dangerous.Count;
+            int attentionCount = allFlagged.Except(dangerous).Count();
+            int normalCount = uniqueEmployees.Count - allFlagged.Count;
+            int totalCount = uniqueEmployees.Count;
+
+            // ── Build PDF ─────────────────────────────────────────────────
+            var pdfBytes = Document.Create(container =>
             {
-                await JS.InvokeVoidAsync("downloadFileFromStream", $"{FileName}.pdf", pdfBytes);
-            }
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4);
+                    page.Margin(1.5f, Unit.Centimetre);
+                    page.DefaultTextStyle(x => x.FontSize(10).FontFamily("Arial"));
+
+                    // ── HEADER ────────────────────────────────────────────
+                    page.Header().Column(col =>
+                    {
+                        col.Item().Row(row =>
+                        {
+                            row.RelativeItem().Column(c =>
+                            {
+                                c.Item().Text("Employee Access Report")
+                                    .FontSize(22).Bold().FontColor("#1a1c2e");
+                                c.Item().Text($"Generated: {DateTime.Now:MMMM dd, yyyy HH:mm}")
+                                    .FontSize(9).FontColor("#888888");
+                            });
+                            row.ConstantItem(120).AlignRight().AlignMiddle()
+                                .Text($"{totalCount} Employees")
+                                .FontSize(11).Bold().FontColor("#3ecf8e");
+                        });
+
+                        col.Item().PaddingTop(6).LineHorizontal(1.5f).LineColor("#e0e0e0");
+                        col.Item().Height(8);
+                    });
+
+                    // ── FOOTER ────────────────────────────────────────────
+                    page.Footer().Row(row =>
+                    {
+                        row.RelativeItem().Text(t =>
+                        {
+                            t.Span("Page ").FontSize(9).FontColor("#aaaaaa");
+                            t.CurrentPageNumber().FontSize(9).FontColor("#aaaaaa");
+                            t.Span(" of ").FontSize(9).FontColor("#aaaaaa");
+                            t.TotalPages().FontSize(9).FontColor("#aaaaaa");
+                        });
+                        row.RelativeItem().AlignRight()
+                            .Text("Confidential — Internal Use Only")
+                            .FontSize(9).FontColor("#aaaaaa").Italic();
+                    });
+
+                    // ── CONTENT ───────────────────────────────────────────
+                    page.Content().Column(col =>
+                    {
+                        // ── SECTION 1: Executive Summary ──────────────────
+                        col.Item().Text("Executive Summary").FontSize(14).Bold().FontColor("#1a1c2e");
+                        col.Item().Height(8);
+
+                        col.Item().Row(row =>
+                        {
+                            SummaryCard(row, "Total Employees", totalCount.ToString(), "#3ecf8e");
+                            row.ConstantItem(10);
+                            SummaryCard(row, "Flagged Users", allFlagged.Count.ToString(), "#e05c8a");
+                            row.ConstantItem(10);
+                            SummaryCard(row, "Danger", dangerCount.ToString(), "#c0392b");
+                            row.ConstantItem(10);
+                            SummaryCard(row, "Attention", attentionCount.ToString(), "#e67e22");
+                            row.ConstantItem(10);
+                            SummaryCard(row, "Normal", normalCount.ToString(), "#27ae60");
+                        });
+
+                        col.Item().Height(20);
+
+                        // ── SECTION 2: Risk Breakdown Bar Chart ───────────
+                        col.Item().Text("Risk Breakdown").FontSize(14).Bold().FontColor("#1a1c2e");
+                        col.Item().Height(8);
+
+                        col.Item().Background("#f8f8f8").Border(1).BorderColor("#e0e0e0")
+                            .CornerRadius(6).Padding(14).Column(chartCol =>
+                        {
+                            int chartMax = Math.Max(1, new[] { dangerCount, attentionCount, normalCount }.Max());
+
+                            RiskBar(chartCol, "Danger", dangerCount, chartMax, "#c0392b");
+                            chartCol.Item().Height(6);
+                            RiskBar(chartCol, "Attention", attentionCount, chartMax, "#e67e22");
+                            chartCol.Item().Height(6);
+                            RiskBar(chartCol, "Normal", normalCount, chartMax, "#27ae60");
+                        });
+
+                        col.Item().Height(20);
+
+                        // ── SECTION 3: Top Inactive Departments ───────────
+                        col.Item().Text("Top 10 Departments by Inactive Users")
+                            .FontSize(14).Bold().FontColor("#1a1c2e");
+                        col.Item().Height(8);
+
+                        col.Item().Background("#f8f8f8").Border(1).BorderColor("#e0e0e0")
+                            .CornerRadius(6).Padding(14).Column(chartCol =>
+                        {
+                            foreach (var dept in deptBreakdown)
+                            {
+                                DeptBar(chartCol, dept.Key, dept.Value, maxDeptCount);
+                                chartCol.Item().Height(5);
+                            }
+                        });
+
+                        col.Item().Height(20);
+
+                        // ── SECTION 4: Flagged Users Table ────────────────
+                        col.Item().Text($"Flagged Users ({flaggedRows.Count})")
+                            .FontSize(14).Bold().FontColor("#1a1c2e");
+                        col.Item().Height(8);
+
+                        col.Item().EnsureSpace().Table(table =>
+                        {
+                            table.ColumnsDefinition(c =>
+                            {
+                                c.RelativeColumn(3); // Name
+                                c.RelativeColumn(3); // Department
+                                c.RelativeColumn(2); // Status
+                                c.RelativeColumn(4); // Risk Reason
+                            });
+
+                            // Header
+                            table.Header(h =>
+                            {
+                                TableHeaderCell(h.Cell(), "Name");
+                                TableHeaderCell(h.Cell(), "Department");
+                                TableHeaderCell(h.Cell(), "Status");
+                                TableHeaderCell(h.Cell(), "Risk Reason");
+                            });
+
+                            // Rows
+                            bool alt = false;
+                            foreach (var (emp, reason) in flaggedRows)
+                            {
+                                string bg = alt ? "#fff0f3" : "#ffffff";
+                                alt = !alt;
+
+                                // Severity color for status
+                                string statusColor = dangerous.Contains(emp.Uid) ? "#c0392b"
+                                    : elevated.Contains(emp.Uid) ? "#e67e22"
+                                    : "#e67e22";
+
+                                table.Cell().Background(bg).Padding(5)
+                                    .Text(emp.DisplayName ?? "").FontSize(9);
+                                table.Cell().Background(bg).Padding(5)
+                                    .Text(emp.Department ?? "").FontSize(9);
+                                table.Cell().Background(bg).Padding(5)
+                                    .Text(emp.cloudLifecycleState ?? "").FontSize(9).FontColor(statusColor);
+                                table.Cell().Background(bg).Padding(5)
+                                    .Text(reason).FontSize(9).FontColor("#c0392b");
+                            }
+                        });
+
+                        col.Item().Height(20);
+
+                        // ── SECTION 5: All Employees Table ────────────────
+                        col.Item().Text($"All Employees ({uniqueEmployees.Count})")
+                            .FontSize(14).Bold().FontColor("#1a1c2e");
+                        col.Item().Height(8);
+
+                        col.Item().EnsureSpace().Table(table =>
+                        {
+                            table.ColumnsDefinition(c =>
+                            {
+                                c.RelativeColumn(3);
+                                c.RelativeColumn(3);
+                                c.RelativeColumn(2);
+                                c.RelativeColumn(2);
+                                c.RelativeColumn(2);
+                            });
+
+                            table.Header(h =>
+                            {
+                                TableHeaderCell(h.Cell(), "Name");
+                                TableHeaderCell(h.Cell(), "Department");
+                                TableHeaderCell(h.Cell(), "Job Title");
+                                TableHeaderCell(h.Cell(), "Status");
+                                TableHeaderCell(h.Cell(), "Risk");
+                            });
+
+                            bool alt = false;
+                            foreach (var emp in uniqueEmployees)
+                            {
+                                string bg = alt ? "#f5f5f5" : "#ffffff";
+                                alt = !alt;
+
+                                string risk = dangerous.Contains(emp.Uid) ? "Danger"
+                                    : elevated.Contains(emp.Uid) ? "Elevated"
+                                    : attention.Contains(emp.Uid) ? "Attention"
+                                    : "Normal";
+
+                                string riskColor = risk == "Danger" ? "#c0392b"
+                                    : risk == "Elevated" ? "#e67e22"
+                                    : risk == "Attention" ? "#e67e22"
+                                    : "#27ae60";
+
+                                table.Cell().Background(bg).Padding(4).Text(emp.DisplayName ?? "").FontSize(8);
+                                table.Cell().Background(bg).Padding(4).Text(emp.Department ?? "").FontSize(8);
+                                table.Cell().Background(bg).Padding(4).Text(emp.JobTitle ?? "").FontSize(8);
+                                table.Cell().Background(bg).Padding(4)
+                                    .Text(emp.cloudLifecycleState ?? "").FontSize(8);
+                                table.Cell().Background(bg).Padding(4)
+                                    .Text(risk).FontSize(8).FontColor(riskColor).Bold();
+                            }
+                        });
+                    });
+                });
+            }).GeneratePdf();
+
+            var safeFileName = string.IsNullOrWhiteSpace(FileName) ? "Employee_Report" : FileName;
+            await JS.InvokeVoidAsync("downloadPdfBytes", $"{safeFileName}.pdf", pdfBytes);
+
+            _statusMessage = "PDF downloaded successfully!";
+            _alertSeverity = Severity.Success;
         }
         catch (Exception ex)
         {
-            // This will catch the error and show it in an alert so you can see what's wrong
-            await JS.InvokeVoidAsync("alert", "Error: " + ex.Message);
-            Console.WriteLine(ex.ToString());
+            _statusMessage = $"Export failed: {ex.Message}";
+            _alertSeverity = Severity.Error;
+            Console.WriteLine($"PDF export failed: {ex}");
         }
         finally
         {
             _processing = false;
             StateHasChanged();
         }
+    }
+
+    // ── PDF Helper Methods ────────────────────────────────────────────────
+
+    private static void SummaryCard(RowDescriptor row, string label, string value, string color)
+    {
+        row.RelativeItem()
+            .Background("#f8f8f8")
+            .Border(1).BorderColor("#e0e0e0")
+            .CornerRadius(6)
+            .Padding(10)
+            .Column(c =>
+            {
+                c.Item().Text(value).FontSize(20).Bold().FontColor(color).AlignCenter();
+                c.Item().Text(label).FontSize(8).FontColor("#666666").AlignCenter();
+            });
+    }
+
+    private static void RiskBar(ColumnDescriptor col, string label, int value, int max, string color)
+    {
+        float pct = max > 0 ? (float)value / max : 0f;
+
+        col.Item().Row(row =>
+        {
+            row.ConstantItem(70)
+                .AlignMiddle()
+                .Text(label)
+                .FontSize(9)
+                .Bold()
+                .FontColor("#333333");
+
+            row.RelativeItem().Height(16).Background("#eeeeee").CornerRadius(3)
+                .Layers(layers =>
+                {
+                    layers.PrimaryLayer();
+
+                    layers.Layer().AlignLeft().Width(pct * 250)
+                        .Background(color)
+                        .CornerRadius(3);
+                });
+
+            row.ConstantItem(45)
+                .AlignMiddle()
+                .AlignRight()
+                .Text($"{value}")
+                .FontSize(9)
+                .Bold()
+                .FontColor(color);
+        });
+    }
+
+    private static void DeptBar(ColumnDescriptor col, string dept, int value, int max)
+    {
+        float pct = max > 0 ? (float)value / max : 0f;
+
+        col.Item().Row(row =>
+        {
+            row.ConstantItem(130)
+                .AlignMiddle()
+                .Text(dept)
+                .FontSize(8)
+                .FontColor("#333333");
+
+            row.RelativeItem().Height(13).Background("#eeeeee").CornerRadius(2)
+                .Layers(layers =>
+                {
+                    layers.PrimaryLayer();
+
+                    layers.Layer().AlignLeft().Width(pct * 220)
+                        .Background("#4E79A7")
+                        .CornerRadius(2);
+                });
+
+            row.ConstantItem(35)
+                .AlignMiddle()
+                .AlignRight()
+                .Text($"{value}")
+                .FontSize(8)
+                .Bold()
+                .FontColor("#4E79A7");
+        });
+    }
+
+    private static void TableHeaderCell(ITableCellContainer cell, string text)
+    {
+        cell
+            .Background("#1a1c2e")
+            .Padding(6)
+            .Text(text)
+            .FontSize(9)
+            .Bold()
+            .FontColor("#ffffff");
     }
 }

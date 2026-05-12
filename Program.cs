@@ -1,6 +1,10 @@
 using MudBlazor.Services;
 using MyApplication.Components;
 using MUDBLAZORSPRINT2.Assignment;
+using QuestPDF.Infrastructure;
+
+// Add this before builder.Build();
+QuestPDF.Settings.License = LicenseType.Community;
 
 var builder = WebApplication.CreateBuilder(args);
 

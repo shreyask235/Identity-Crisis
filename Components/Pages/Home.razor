@@ -5,6 +5,7 @@
 @inject NavigationManager Navigation
 @inject IDialogService DialogService
 @inject DataMgr data
+@inject AppState AppState
 
 <style>
     .mud-charts-yaxis { 
@@ -200,6 +201,8 @@
         var attention = data.GetAttentionUsers();
         var elevated = data.GetElevatedAccessUsers();
         var inactiveWithAccess = data.GetInactiveUsersWithAccess();
+        var allEmployees = data.EmployeeList; // Or whatever method returns the list
+    AppState.EmployeeData = allEmployees;
 
         var allFlaggedUids = new HashSet<string>(dangerous);
         allFlaggedUids.UnionWith(attention);

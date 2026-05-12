@@ -85,6 +85,6 @@ C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\bin\Debug\
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\bin\Debug\net10.0\runtimes\win-x86\native\libwinpthread-1.dll
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\bin\Debug\net10.0\runtimes\win-x86\native\qpdf.dll
 C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\bin\Debug\net10.0\runtimes\win-x86\native\zlib1.dll
-C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\scopedcss\Components\Pages\Export.razor.rz.scp.css
-C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\compressed\r6bwg2kmy0-{0}-rzu14jlf6n-rzu14jlf6n.gz
-C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\compressed\9l8ixn3dnk-{0}-rzu14jlf6n-rzu14jlf6n.gz
+C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\compressed\r6bwg2kmy0-{0}-kx0c51lowy-kx0c51lowy.gz
+C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\compressed\9l8ixn3dnk-{0}-kx0c51lowy-kx0c51lowy.gz
+C:\Users\Muddanna\Downloads\Identity-Crisis-main\Identity-Crisis-main\obj\Debug\net10.0\compressed\v79j5xlicr-{0}-a46yqs7zh0-a46yqs7zh0.gz

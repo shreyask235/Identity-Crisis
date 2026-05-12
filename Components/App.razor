@@ -20,16 +20,33 @@
 
     <script>
         window.downloadFileFromStream = async (fileName, content) => {
-            const blob = new Blob([new Uint8Array(content)], { type: 'application/pdf' });
+        // Convert the byte array (base64) to a blob
+        const blob = new Blob([new Uint8Array(content)], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        const anchorElement = document.createElement('a');
+        anchorElement.href = url;
+        anchorElement.download = fileName ?? 'download.pdf';
+        anchorElement.click();
+        anchorElement.remove();
+        URL.revokeObjectURL(url);
+        }
+    </script>
+
+    
+    <script>
+        window.downloadPdfBytes = (fileName, bytes) => {
+            const blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
             const url = URL.createObjectURL(blob);
-            const anchorElement = document.createElement('a');
-            anchorElement.href = url;
-            anchorElement.download = fileName ?? '';
-            anchorElement.click();
-            anchorElement.remove();
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            a.click();
+            a.remove();
             URL.revokeObjectURL(url);
         };
     </script>
+
+    
 </body>
 
 </html>

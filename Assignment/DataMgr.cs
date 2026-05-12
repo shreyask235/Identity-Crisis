@@ -76,6 +76,16 @@ public class SystemDetail
 
 public class DataMgr
 {
+    public List<ColumnData> EmployeeList
+{
+    get
+    {
+        load();
+
+        // Return a safe copy
+        return oge_data.ToList();
+    }
+}
 public event Action? OnDataChanged;
 
 private void NotifyChange()
@@ -139,7 +149,11 @@ public DataMgr()
             || accessName.Contains("managerial", StringComparison.OrdinalIgnoreCase);
     }
 
-    void load()
+    private readonly object _lock = new();
+
+void load()
+{
+    lock (_lock)
     {
         if (oge_data.Count == 0)
         {
@@ -151,12 +165,13 @@ public DataMgr()
 
             using (StreamReader reader = new StreamReader(_csvFilePath))
             {
-                string header = reader.ReadLine();
+                string? header = reader.ReadLine();
 
-                string line;
+                string? line;
                 while ((line = reader.ReadLine()) != null)
                 {
                     string[] parts = SplitCsvLine(line);
+
                     if (parts.Length < 13)
                     {
                         Console.WriteLine("Skipping invalid line: " + line);
@@ -185,6 +200,7 @@ public DataMgr()
             }
         }
     }
+}
 
     private static string[] SplitCsvLine(string line)
     {
@@ -415,12 +431,16 @@ public DataMgr()
             .Select(u => u.Uid)
             .ToHashSet();
     }
-    public async Task LoadCsvAsync(Stream csvStream)
+public async Task LoadCsvAsync(Stream csvStream)
 {
-    oge_data.Clear();
+    lock (_lock)
+    {
+        oge_data.Clear();
+    }
+
+    using (StreamReader reader = new StreamReader(csvStream))
 
     // The 'using' statement ensures the reader is closed properly
-    using (StreamReader reader = new StreamReader(csvStream))
     {
         // Read the header line asynchronously
         string? header = await reader.ReadLineAsync();
@@ -458,7 +478,10 @@ public DataMgr()
                 data_line.AccessDisplayName = parts[11];
             }
 
-            oge_data.Add(data_line);
+            lock (_lock)
+            {
+                oge_data.Add(data_line);
+            }
         }
     }
 
@@ -503,12 +526,19 @@ public DataMgr()
             .ToHashSet();
     }
 
-    public int GetTotalEmployeeCount()
-    {
-        load();
-        // Count unique UIDs to match the unique rows on the employee page
-        return oge_data.Select(x => x.Uid).Distinct().Count();
-    }
+public int GetTotalEmployeeCount()
+{
+    load();
+
+    // Create a snapshot to avoid "Collection was modified" errors
+    var snapshot = oge_data.ToList();
+
+    return snapshot
+        .Where(x => !string.IsNullOrWhiteSpace(x.Uid))
+        .Select(x => x.Uid)
+        .Distinct()
+        .Count();
+}
 
 
     public Dictionary<string, int> GetInactiveUsersPerDepartment()
