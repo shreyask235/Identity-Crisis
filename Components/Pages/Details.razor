@@ -10,9 +10,10 @@
             <MudText Typo="Typo.h6">@UserName</MudText>
             
             @* The header status updates automatically when a chip below is clicked *@
-            <MudChip T="string" Variant="Variant.Text" Color="@(IsFlagged ? Color.Error : Color.Success)">
+            <MudChip T="string" Variant="Variant.Text" Color="@(IsFlagged? Color.Error: Color.Success)">
                 @(IsFlagged ? "Flagged" : "Safe")
-                <MudIcon Icon="@(IsFlagged ? Icons.Material.Filled.Report : Icons.Material.Filled.CheckCircle)" Class="ml-1" />
+                <MudIcon Icon="@(IsFlagged? Icons.Material.Filled.Report : Icons.Material.Filled.CheckCircle)"
+                         Class="ml-1" />
             </MudChip>
         </div>
     </TitleContent>
@@ -51,14 +52,15 @@
                 <div style="flex:1;">
                     <div class="d-flex align-center mb-3">
                         <MudText Typo="Typo.subtitle1"><b>Accesses Granted</b></MudText>
-                        <MudAvatar Color="Color.Info" Size="Size.Small" Class="ml-2" Style="width:24px; height:24px; font-size:0.75rem;">
+                        <MudAvatar Color="Color.Info" Size="Size.Small" Class="ml-2"
+                                   Style="width:24px; height:24px; font-size:0.75rem;">
                             @Systems.Count
                         </MudAvatar>
                     </div>
 
                     @if (_selectedSystem == null)
                     {
-                        <MudTable Items="@(_isExpanded ? Systems : Systems.Take(8))" T="string" Hover="true"
+                        <MudTable Items="@(_isExpanded? Systems : Systems.Take(8))" T="string" Hover="true"
                                   OnRowClick="@OnSystemSelected" RowStyle="cursor:pointer;" Dense="true" Elevation="0">
                             <HeaderContent>
                                 <MudTh>System Name</MudTh>
@@ -67,77 +69,79 @@
                             <RowTemplate Context="systemContext">
                                 <MudTd DataLabel="System Name">@systemContext</MudTd>
                                 <MudTd DataLabel="Status">
-                                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Text">Active</MudChip>
-                                </MudTd>
-                            </RowTemplate>
-                        </MudTable>
-
-                        @if (Systems.Count > 8)
-                        {
-                            <MudButton Variant="Variant.Text" OnClick="@(() => _isExpanded = !_isExpanded)"
-                                       StartIcon="@(_isExpanded ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
-                                       Size="Size.Small" Class="mt-2">
-                                @(_isExpanded ? "Show Less" : $"Show More ({Systems.Count - 8})")
-                            </MudButton>
-                        }
-                    }
-                    else
-                    {
-                        <div class="d-flex flex-column gap-3">
-                            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack"
-                                       OnClick="@(() => _selectedSystem = null)" Color="Color.Secondary" Size="Size.Small" Class="align-self-start">
-                                Back to Systems
-                            </MudButton>
-
-                            <MudTable Items="@_details" T="SystemDetail" Hover="true" Bordered="true" Dense="true" Elevation="0">
-                                <HeaderContent>
-                                    <MudTh>Source</MudTh>
-                                    <MudTh>Access</MudTh>
-                                    @* No Actions column - Flagged column handles the click *@
-                                    <MudTh Style="width:120px; text-align:center;">Flagged</MudTh>
-                                    <MudTh>Reason</MudTh>
-                                </HeaderContent>
-                                <RowTemplate Context="detailContext">
-                                    <MudTd>@detailContext.SourceSystem</MudTd>
-                                    <MudTd>@detailContext.Access</MudTd>
-                                    <MudTd Style="text-align:center;">
-                                        @* Click toggles status instantly *@
-                                        <MudChip T="string" 
-                                                 Size="Size.Small" 
-                                                 Variant="Variant.Filled" 
-                                                 OnClick="@(() => ToggleFlag(detailContext))"
-                                                 Style="cursor:pointer; width: 80px;"
-                                                 Color="@(detailContext.Flagged == "Yes" ? Color.Error : Color.Success)">
-                                            @detailContext.Flagged
-                                        </MudChip>
-                                    </MudTd>
-                                    <MudTd>
-                                        <MudTextField @bind-Value="detailContext.FlagReason" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Text">
+                                        Active</MudChip>
                                     </MudTd>
                                 </RowTemplate>
                             </MudTable>
 
-                            <div class="d-flex justify-end mt-2">
-                                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="OnSaveChanges">
-                                    Save Changes
-                                </MudButton>
-                            </div>
-                            
-                            @if (_showSaveMessage)
+                            @if (Systems.Count > 8)
                             {
-                                <MudAlert Severity="Severity.Success" Dense="true" Class="mt-2">Saved successfully!</MudAlert>
+                                <MudButton Variant="Variant.Text" OnClick="@(() => _isExpanded = !_isExpanded)"
+                                           StartIcon="@(_isExpanded ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
+                                           Size="Size.Small" Class="mt-2">
+                                    @(_isExpanded ? "Show Less" : $"Show More ({Systems.Count - 8})")
+                                </MudButton>
                             }
-                        </div>
-                    }
+                        }
+                    else
+                        {
+                            <div class="d-flex flex-column gap-3">
+                                <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack"
+                                           OnClick="@(() => _selectedSystem = null)" Color="Color.Secondary" Size="Size.Small"
+                                           Class="align-self-start">
+                                    Back to Systems
+                                </MudButton>
+
+                                <MudTable Items="@_details" T="SystemDetail" Hover="true" Bordered="true" Dense="true"
+                                          Elevation="0">
+                                    <HeaderContent>
+                                        <MudTh>Source</MudTh>
+                                        <MudTh>Access</MudTh>
+                                        @* No Actions column - Flagged column handles the click *@
+                                        <MudTh Style="width:120px; text-align:center;">Flagged</MudTh>
+                                        <MudTh>Reason</MudTh>
+                                    </HeaderContent>
+                                    <RowTemplate Context="detailContext">
+                                        <MudTd>@detailContext.SourceSystem</MudTd>
+                                        <MudTd>@detailContext.Access</MudTd>
+                                        <MudTd Style="text-align:center;">
+                                            @* Click toggles status instantly *@
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
+                                                     OnClick="@(() => ToggleFlag(detailContext))"
+                                                     Style="cursor:pointer; width: 80px;"
+                                                     Color="@(detailContext.Flagged == "Yes" ? Color.Error : Color.Success)">
+                                                @detailContext.Flagged
+                                            </MudChip>
+                                        </MudTd>
+                                        <MudTd>
+                                            <MudTextField @bind-Value="detailContext.FlagReason" Variant="Variant.Outlined"
+                                                          Margin="Margin.Dense" />
+                                        </MudTd>
+                                    </RowTemplate>
+                                </MudTable>
+
+                                <div class="d-flex justify-end mt-2">
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="OnSaveChanges">
+                                        Save Changes
+                                    </MudButton>
+                                </div>
+                            
+                                @if (_showSaveMessage)
+                                {
+                                    <MudAlert Severity="Severity.Success" Dense="true" Class="mt-2">Saved successfully!</MudAlert>
+                                }
+                            </div>
+                        }
+                    </div>
                 </div>
             </div>
-        </div>
-    </DialogContent>
+        </DialogContent>
 
-    <DialogActions>
-        <MudButton Color="Color.Default" OnClick="Cancel">Close</MudButton>
-    </DialogActions>
-</MudDialog>
+        <DialogActions>
+            <MudButton Color="Color.Default" OnClick="Cancel">Close</MudButton>
+        </DialogActions>
+    </MudDialog>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -154,25 +158,37 @@
     private List<SystemDetail> _details = new();
 
     private bool IsActive => string.Equals(Status, "active", StringComparison.OrdinalIgnoreCase);
-    
-    // Header logic: If any item in the details list is flagged "Yes", the whole user is Flagged
     private bool IsFlagged => _details.Any(d => d.Flagged == "Yes");
 
-    private string DisplayStatus => string.IsNullOrWhiteSpace(Status) 
-        ? "Unknown" 
+    private string DisplayStatus => string.IsNullOrWhiteSpace(Status)
+        ? "Unknown"
         : char.ToUpper(Status[0]) + Status.Substring(1).ToLower();
 
-    private void OnSystemSelected(TableRowClickEventArgs<string> args)
+    private async Task OnSystemSelected(TableRowClickEventArgs<string> args)
     {
         _selectedSystem = args.Item;
         _details = DataMgr.GetSystemDetails(Uid, _selectedSystem) ?? new List<SystemDetail>();
+
+        // Restore all saved detail states from localStorage
+        foreach (var detail in _details)
+        {
+            var storageKey = $"{Uid}_{_selectedSystem}_{detail.SourceSystem}";
+
+            var savedReason = await JS.InvokeAsync<string?>("localStorage.getItem", $"{storageKey}_reason");
+            if (savedReason != null)
+                detail.FlagReason = savedReason;
+
+            var savedFlagged = await JS.InvokeAsync<string?>("localStorage.getItem", $"{storageKey}_flagged");
+            if (savedFlagged != null)
+                detail.Flagged = savedFlagged;
+        }
+
+        StateHasChanged();
     }
 
-    // Toggle logic for the chip
     private void ToggleFlag(SystemDetail detail)
     {
         detail.Flagged = (detail.Flagged == "Yes") ? "No" : "Yes";
-        // StateHasChanged isn't strictly necessary for OnClick, but helps ensure the Header status updates
         StateHasChanged();
     }
 
@@ -180,9 +196,13 @@
     {
         if (_selectedSystem == null || _details.Count == 0) return;
 
-        // Save logic (you can adjust this to save the whole list to your DB/API)
-        var reason = _details.FirstOrDefault()?.FlagReason ?? "";
-        await JS.InvokeVoidAsync("localStorage.setItem", $"{Uid}_{_selectedSystem}", reason);
+        // Save every detail row individually keyed by SourceSystem
+        foreach (var detail in _details)
+        {
+            var storageKey = $"{Uid}_{_selectedSystem}_{detail.SourceSystem}";
+            await JS.InvokeVoidAsync("localStorage.setItem", $"{storageKey}_reason", detail.FlagReason ?? "");
+            await JS.InvokeVoidAsync("localStorage.setItem", $"{storageKey}_flagged", detail.Flagged ?? "No");
+        }
 
         _showSaveMessage = true;
         StateHasChanged();

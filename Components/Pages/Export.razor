@@ -1,0 +1,72 @@
+@page "/export"
+@using MudBlazor
+@using MUDBLAZORSPRINT2.Assignment
+@inject IJSRuntime JS
+@inject ExportService ExportService
+@rendermode InteractiveServer
+@inject AppState AppState 
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-8">
+    <MudPaper Elevation="3" Class="pa-0" Style="border-radius: 16px; overflow: hidden; background-color: #1a1c2e;">
+        <MudGrid Spacing="0">
+            <MudItem xs="12" md="7" Class="pa-10">
+                <MudText Typo="Typo.h5" Style="color: white;"><b>Export File</b></MudText>
+                <MudTextField @bind-Value="FileName" Label="File Name" Variant="Variant.Outlined" Margin="Margin.Dense" Style="color: white; background-color: #252945;" Class="mt-8" />
+                <div class="mt-10">
+                    <MudButton OnClick="DownloadFile" Variant="Variant.Filled" Color="Color.Primary" Disabled="@_processing" Size="Size.Large" Style="text-transform:none; min-width: 160px; font-weight: bold;">
+                        @(_processing ? "Generating..." : "Download")
+                    </MudButton>
+                </div>
+            </MudItem>
+
+            <MudItem xs="12" md="5" Class="pa-10" Style="background-color: #161829; border-left: 1px solid #2d314d;">
+                <div class="d-flex flex-column align-center mt-4">
+                    <MudText Style="color: white;"><b>@(FileName).pdf</b></MudText>
+                    <div class="pa-8 ma-6 d-flex align-center justify-center" Style="background-color: white; border-radius: 20px; width: 140px; height: 140px;">
+                        <MudIcon Icon="@Icons.Custom.FileFormats.FilePdf" Size="Size.Large" Style="font-size: 4rem; color: #E53935;" />
+                    </div>
+                    <MudText Style="color: #f65e8d;">Items for export: @AppState.EmployeeData.Count()</MudText>
+                </div>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private string FileName = "Identity_Export";
+    private bool _processing = false;
+
+    private async Task DownloadFile()
+    {
+        if (AppState.EmployeeData == null || !AppState.EmployeeData.Any())
+        {
+            await JS.InvokeVoidAsync("alert", "AppState is empty! Did you go back to the upload page by mistake?");
+            return;
+        }
+
+        _processing = true;
+        StateHasChanged(); // Force button to show "Generating..."
+
+        try
+        {
+            await Task.Delay(100); // Give UI time to update
+            byte[] pdfBytes = ExportService.GenerateEmployeePdf(AppState.EmployeeData, FileName);
+            
+            if (pdfBytes != null && pdfBytes.Length > 0)
+            {
+                await JS.InvokeVoidAsync("downloadFileFromStream", $"{FileName}.pdf", pdfBytes);
+            }
+        }
+        catch (Exception ex)
+        {
+            // This will catch the error and show it in an alert so you can see what's wrong
+            await JS.InvokeVoidAsync("alert", "Error: " + ex.Message);
+            Console.WriteLine(ex.ToString());
+        }
+        finally
+        {
+            _processing = false;
+            StateHasChanged();
+        }
+    }
+}

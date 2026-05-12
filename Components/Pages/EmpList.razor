@@ -8,6 +8,8 @@
 @using MudBlazor.Services
 @using MudBlazor
 
+@inject AppState AppState
+@inject NavigationManager Nav
 @inject NavigationManager Navigation
 @inject ProtectedLocalStorage Storage
 @inject IDialogService DialogService
@@ -232,34 +234,35 @@ else
             </TemplateColumn>
 
 
-            <TemplateColumn Title="Flagged" SortBy="@(x => IsFlagged(x) ? 0 : 1)">
-                <CellTemplate>
-                    @if (IsFlagged(context.Item))
-                    {
-                        <MudIcon Icon="@Icons.Material.Filled.Flag"
-                                 Color="Color.Error" Size="Size.Medium" />
-                    }
-                    else
-                    {
-                        <MudIcon Icon="@Icons.Material.Outlined.FlagCircle"
-                                 Color="Color.Default" Size="Size.Medium" />
-                    }
-                </CellTemplate>
-            </TemplateColumn>
 
-            <TemplateColumn Title="Manual Flag" SortBy="@(x => IsManuallyFlagged(x) ? 0 : 1)">
-                <CellTemplate>
-                    <MudTooltip Text="@(IsManuallyFlagged(context.Item) ? "Remove flag" : "Add manual flag")">
-                        <MudIconButton
-                            Icon="@(IsManuallyFlagged(context.Item)
-                                    ? Icons.Material.Filled.Flag
-                                    : Icons.Material.Outlined.Flag)"
-                            Color="@(IsManuallyFlagged(context.Item) ? Color.Warning : Color.Default)"
-                            Size="Size.Small"
-                            OnClick="@(async () => await ToggleManualFlag(context.Item))" />
-                    </MudTooltip>
-                </CellTemplate>
-            </TemplateColumn>
+<TemplateColumn Title="Flagged" SortBy="@(x => IsFlagged(x) ? 0 : _clearedFlags.Contains(x.Uid) ? 1 : IsManuallyFlagged(x) ? 2 : 3)">
+    <CellTemplate>
+        @{
+            bool autoFlagged = context.Item.IsDangerousInactive || IsInactiveManager(context.Item)
+                               || IsInactiveWithAccess(context.Item) || context.Item.IsElevatedAccess;
+            bool manualFlagged = IsManuallyFlagged(context.Item);
+            bool cleared = _clearedFlags.Contains(context.Item.Uid);
+
+            var icon = (manualFlagged || (autoFlagged && !cleared))
+                ? Icons.Material.Filled.Flag
+                : Icons.Material.Outlined.Flag;
+
+            var color = manualFlagged ? Color.Warning
+                : cleared ? Color.Warning
+                : autoFlagged ? Color.Error
+                : Color.Default;
+
+            var tooltip = manualFlagged ? "Manually flagged — click to remove"
+    : cleared ? "Reviewed — click to restore auto-flag"
+    : autoFlagged ? "Auto-flagged — click to mark as reviewed"
+    : "Click to manually flag";
+        }
+        <MudTooltip Text="@tooltip">
+            <MudIconButton Icon="@icon" Color="@color" Size="Size.Small"
+                           OnClick="@(async () => await ToggleManualFlag(context.Item))" />
+        </MudTooltip>
+    </CellTemplate>
+</TemplateColumn>
 
         </Columns>
 
@@ -315,6 +318,9 @@ else
 
     private HashSet<string> _manualFlags = new();
     private const string StorageKey = "manualFlags";
+
+    private HashSet<string> _clearedFlags = new();
+    private const string ClearedStorageKey = "clearedFlags";
 
     // ── Lifecycle ────────────────────────────────────────────────────
 
@@ -409,20 +415,22 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
+    try
+    {
+        var result = await Storage.GetAsync<List<string>>(StorageKey);
+        if (result.Success && result.Value is not null)
+            _manualFlags = result.Value.ToHashSet();
 
-        try
-        {
-            var result = await Storage.GetAsync<List<string>>(StorageKey);
-            if (result.Success && result.Value is not null)
-            {
-                _manualFlags = result.Value.ToHashSet();
-                StateHasChanged();
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[Employee] Could not load manual flags: {ex.Message}");
-        }
+        var cleared = await Storage.GetAsync<List<string>>(ClearedStorageKey);
+        if (cleared.Success && cleared.Value is not null)
+            _clearedFlags = cleared.Value.ToHashSet();
+
+        StateHasChanged();
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"[Employee] Could not load flags: {ex.Message}");
+    }
     }
 
     // ── Manual flag helpers ──────────────────────────────────────────
@@ -430,21 +438,51 @@ else
     private bool IsManuallyFlagged(ColumnData user) =>
         _manualFlags.Contains(user.Uid);
 
-    private async Task ToggleManualFlag(ColumnData user)
+    // ── Reactive summary counts ──────────────────────────────────────
+
+private int FlaggedCount => _columnEntries.Count(IsFlagged);
+private int ActiveCount => _columnEntries.Count(x => 
+    x.cloudLifecycleState?.Equals("active", StringComparison.OrdinalIgnoreCase) == true);
+private int ElevatedCount => _columnEntries.Count(x => x.IsElevatedAccess);
+private int TotalCount => _columnEntries.Count();
+
+private async Task ToggleManualFlag(ColumnData user)
+{
+    try
     {
-        try
-        {
-            if (!_manualFlags.Remove(user.Uid))
-                _manualFlags.Add(user.Uid);
+        bool autoFlagged = user.IsDangerousInactive || IsInactiveManager(user)
+                           || IsInactiveWithAccess(user) || user.IsElevatedAccess;
 
-            await Storage.SetAsync(StorageKey, _manualFlags.ToList());
-        }
-        catch (Exception ex)
+        if (_manualFlags.Contains(user.Uid))
         {
-            Console.WriteLine($"[Employee] Could not save manual flags: {ex.Message}");
+            // manually flagged → remove manual flag only
+            _manualFlags.Remove(user.Uid);
         }
+        else if (_clearedFlags.Contains(user.Uid))
+        {
+            // reviewed/cleared → restore to auto-flagged (remove cleared marker)
+            _clearedFlags.Remove(user.Uid);
+        }
+        else if (autoFlagged)
+        {
+            // auto-flagged → mark as reviewed (outlined yellow), cannot manually flag
+            _clearedFlags.Add(user.Uid);
+        }
+        else
+        {
+            // not flagged at all → add manual flag
+            _manualFlags.Add(user.Uid);
+        }
+
+        await Storage.SetAsync(StorageKey, _manualFlags.ToList());
+        await Storage.SetAsync(ClearedStorageKey, _clearedFlags.ToList());
+        StateHasChanged(); // summary chips recompute automatically
     }
-
+    catch (Exception ex)
+    {
+        Console.WriteLine($"[Employee] Could not save flags: {ex.Message}");
+    }
+}
     // ── Sort ─────────────────────────────────────────────────────────
 
     private Func<ColumnData, object> _sortBy => x =>
@@ -465,11 +503,12 @@ else
         && !string.IsNullOrWhiteSpace(x.AccessDisplayName);
 
     private bool IsFlagged(ColumnData x) =>
-        x.IsDangerousInactive
-        || IsInactiveManager(x)
-        || IsInactiveWithAccess(x)
-        || x.IsElevatedAccess
-        || IsManuallyFlagged(x);
+    (x.IsDangerousInactive
+     || IsInactiveManager(x)
+     || IsInactiveWithAccess(x)
+     || x.IsElevatedAccess
+     || IsManuallyFlagged(x))
+    && !_clearedFlags.Contains(x.Uid);
 
     private (Color color, string label) GetRisk(ColumnData x)
     {
@@ -568,6 +607,15 @@ else
             return "background-color: rgba(100,100,220,0.12) !important;";
         return "";
     };
+
+    private void OnDataLoaded(IEnumerable<ColumnData> loadedData)
+    {
+        // Save the data to the shared state
+        AppState.EmployeeData = loadedData;
+        
+        // Now navigate to export
+        Nav.NavigateTo("/export");
+    }
 
     // ── Row click → Details dialog ───────────────────────────────────
 

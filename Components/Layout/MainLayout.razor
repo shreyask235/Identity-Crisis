@@ -56,6 +56,46 @@
 
     private readonly PaletteLight _lightPalette = new()
     {
+        Primary = "#6366F1",          // Indigo/Violet (Modern & Clean)
+        Secondary = "#EC4899",        // Pink (For accents)
+        AppbarBackground = "#FFFFFF",
+        AppbarText = "#111827",
+        DrawerBackground = "#F9FAFB",
+        Background = "#F3F4F6",       // Light gray background makes cards pop
+        Surface = "#FFFFFF",          // White cards
+        ActionDefault = "#4B5563",
+        Success = "#10B981",          // Emerald Green
+        Warning = "#F59E0B",          // Amber
+        Error = "#EF4444",            // Bright Red
+        Info = "#3B82F6",             // Bright Blue
+    };
+
+    private readonly PaletteDark _darkPalette = new()
+    {
+        Primary = "#818CF8",          // Lighter Indigo for readability
+        Secondary = "#F472B6",
+        Surface = "#1F2937",          // Dark Gray (Tailwind Gray 800)
+        Background = "#111827",       // Near Black (Tailwind Gray 900)
+        BackgroundGray = "#111827",
+        AppbarBackground = "rgba(17,24,39,0.9)",
+        AppbarText = "#F9FAFB",
+        DrawerBackground = "#111827",
+        DrawerText = "#9CA3AF",
+        DrawerIcon = "#818CF8",
+        ActionDefault = "#9CA3AF",
+        TextPrimary = "#F9FAFB",
+        TextSecondary = "#9CA3AF",
+        Success = "#34D399",
+        Warning = "#FBBF24",
+        Error = "#F87171",
+        Info = "#60A5FA",
+        Divider = "#374151",
+        LinesDefault = "#374151",
+        TableLines = "#374151",
+    };
+/*
+    private readonly PaletteLight _lightPalette = new()
+    {
         Black = "#110e2d",
         AppbarText = "#424242",
         AppbarBackground = "rgba(255,255,255,0.8)",
@@ -63,6 +103,7 @@
         GrayLight = "#e8e8e8",
         GrayLighter = "#f9f9f9",
     };
+
 
     private readonly PaletteDark _darkPalette = new()
     {
@@ -92,6 +133,7 @@
         Divider = "#292838",
         OverlayLight = "#1e1e2d80",
     };
+    */
 
     public string DarkLightModeButtonIcon => _isDarkMode switch
     {

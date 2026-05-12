@@ -76,15 +76,52 @@ public class SystemDetail
 
 public class DataMgr
 {
+public event Action? OnDataChanged;
+
+private void NotifyChange()
+{
+    OnDataChanged?.Invoke();
+}
     public List<ColumnData> oge_data = new List<ColumnData>();
     private readonly IWebHostEnvironment _webHostEnvironment;
     private string _csvFilePath = string.Empty;
+    private HashSet<string> _manualFlags = new();
 
-    public DataMgr(IWebHostEnvironment webHostEnvironment)
+public void SetManualFlag(string uid, bool flagged)
+{
+    if (string.IsNullOrWhiteSpace(uid)) return;
+
+    if (flagged)
+        _manualFlags.Add(uid);
+    else
+        _manualFlags.Remove(uid);
+
+    NotifyChange(); // 🔥 triggers UI updates everywhere
+}
+
+public bool IsManuallyFlagged(string uid)
+{
+    return _manualFlags.Contains(uid);
+}
+
+public IEnumerable<string> GetManualFlags()
+{
+    return _manualFlags;
+}
+// Add this second constructor to DataMgr
+public DataMgr()
+{
+    // Walk up from the assembly location to find the content root
+    var baseDir = AppContext.BaseDirectory;
+    _csvFilePath = Path.Combine(baseDir, "Francis Tuttle Identities_Basic.csv");
+    
+    // Fallback: try a few common locations
+    if (!File.Exists(_csvFilePath))
     {
-        _webHostEnvironment = webHostEnvironment;
-        _csvFilePath = Path.Combine(_webHostEnvironment.ContentRootPath, "Francis Tuttle Identities_Basic.csv");
+        var projectDir = Directory.GetCurrentDirectory();
+        _csvFilePath = Path.Combine(projectDir, "Francis Tuttle Identities_Basic.csv");
     }
+}
 
     private static bool IsEmployeeBaseAccess(string? accessName)
     {
@@ -378,7 +415,55 @@ public class DataMgr
             .Select(u => u.Uid)
             .ToHashSet();
     }
+    public async Task LoadCsvAsync(Stream csvStream)
+{
+    oge_data.Clear();
 
+    // The 'using' statement ensures the reader is closed properly
+    using (StreamReader reader = new StreamReader(csvStream))
+    {
+        // Read the header line asynchronously
+        string? header = await reader.ReadLineAsync();
+
+        string? line;
+        // Use await in the loop condition
+        while ((line = await reader.ReadLineAsync()) != null)
+        {
+            string[] parts = SplitCsvLine(line);
+
+            if (parts.Length < 12) // Adjusted to 12 based on your ColumnData usage
+            {
+                Console.WriteLine("Skipping invalid line: " + line);
+                continue;
+            }
+
+            ColumnData data_line = new ColumnData(
+                displayName: parts[0],
+                firstName: parts[1],
+                lastName: parts[2],
+                workEmail: parts[3],
+                cloudLifecycleState: parts[4],
+                identityId: parts[5],
+                isManager: parts[6],
+                department: parts[7],
+                jobTitle: parts[8],
+                uid: parts[9],
+                accessType: parts[10],
+                accessSourceName: parts[10]
+            );
+
+            // AccessDisplayName is parts[11] based on your previous code
+            if (parts.Length > 11)
+            {
+                data_line.AccessDisplayName = parts[11];
+            }
+
+            oge_data.Add(data_line);
+        }
+    }
+
+    NotifyChange();
+}
 
     public List<(string Name, List<string> Systems)> GetInactiveUsersAndSystems()
     {
@@ -446,30 +531,31 @@ public class DataMgr
     }
 
     public List<SystemDetail> GetSystemDetails(string uid, string systemName)
-    {
-        load();
+{
+    load();
 
-        if (string.IsNullOrWhiteSpace(uid) || string.IsNullOrWhiteSpace(systemName))
-            return new List<SystemDetail>();
+    if (string.IsNullOrWhiteSpace(uid) || string.IsNullOrWhiteSpace(systemName))
+        return new List<SystemDetail>();
 
-        var userStatus = oge_data
-            .Where(e => string.Equals(e.Uid, uid, StringComparison.OrdinalIgnoreCase))
-            .Select(e => e.cloudLifecycleState)
-            .FirstOrDefault() ?? "unknown";
+    var userStatus = oge_data
+        .Where(e => string.Equals(e.Uid, uid, StringComparison.OrdinalIgnoreCase))
+        .Select(e => e.cloudLifecycleState)
+        .FirstOrDefault() ?? "unknown";
 
-        return oge_data
-            .Where(e => string.Equals(e.Uid, uid, StringComparison.OrdinalIgnoreCase)
-                     && string.Equals(e.AccessDisplayName?.Trim(), systemName.Trim(), StringComparison.OrdinalIgnoreCase))
-            .Select(e => new SystemDetail
-            {
-                SourceSystem = string.IsNullOrWhiteSpace(e.AccessSourceName) ? "N/A" : e.AccessSourceName,
-                Access = string.IsNullOrWhiteSpace(e.AccessType) ? "N/A" : e.AccessType,
-                Description = string.IsNullOrWhiteSpace(e.AccessDescription) ? "N/A" : e.AccessDescription,
-                Flagged = string.Equals(userStatus, "inactive", StringComparison.OrdinalIgnoreCase) ? "Yes" : "No",
-                FlagReason = string.Equals(userStatus, "inactive", StringComparison.OrdinalIgnoreCase) ? "User status is inactive" : "User is active"
-            })
-            .ToList();
-    }
+    return oge_data
+        .Where(e => string.Equals(e.Uid, uid, StringComparison.OrdinalIgnoreCase)
+                 && string.Equals(e.AccessDisplayName?.Trim(), systemName.Trim(), StringComparison.OrdinalIgnoreCase))
+        .DistinctBy(e => e.AccessSourceName?.Trim())  // <-- add this
+        .Select(e => new SystemDetail
+        {
+            SourceSystem = string.IsNullOrWhiteSpace(e.AccessSourceName) ? "N/A" : e.AccessSourceName,
+            Access = string.IsNullOrWhiteSpace(e.AccessType) ? "N/A" : e.AccessType,
+            Description = string.IsNullOrWhiteSpace(e.AccessDescription) ? "N/A" : e.AccessDescription,
+            Flagged = string.Equals(userStatus, "inactive", StringComparison.OrdinalIgnoreCase) ? "Yes" : "No",
+            FlagReason = string.Equals(userStatus, "inactive", StringComparison.OrdinalIgnoreCase) ? "User status is inactive" : "User is active"
+        })
+        .ToList();
+}
     public HashSet<string> GetDangerousInactiveUsers()
     {
         load();

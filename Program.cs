@@ -20,6 +20,8 @@ builder.Services.AddMudServices();
 
 // 3. Register DataMgr for CSV file access
 builder.Services.AddScoped<DataMgr>();
+builder.Services.AddScoped<ExportService>();
+builder.Services.AddScoped<AppState>();
 
 // 4. Register Razor Components
 builder.Services.AddRazorComponents()
@@ -27,6 +29,8 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+builder.Services.AddSingleton<DataMgr>();
 
 // Remove the AddProtectedBrowserStorage() line entirely
 

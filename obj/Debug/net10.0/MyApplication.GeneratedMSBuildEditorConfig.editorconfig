@@ -80,3 +80,11 @@ build_metadata.AdditionalFiles.CssScope =
 [C:/Users/Muddanna/Downloads/Identity-Crisis-main/Identity-Crisis-main/Components/Layout/ReconnectModal.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xMYXlvdXRcUmVjb25uZWN0TW9kYWwucmF6b3I=
 build_metadata.AdditionalFiles.CssScope = b-2hyc8go184
+
+[C:/Users/Muddanna/Downloads/Identity-Crisis-main/Identity-Crisis-main/Components/Pages/Export.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xQYWdlc1xFeHBvcnQucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = b-tejkxaguj6
+
+[C:/Users/Muddanna/Downloads/Identity-Crisis-main/Identity-Crisis-main/Components/Pages/Upload.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xQYWdlc1xVcGxvYWQucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = b-78kh0am40h
