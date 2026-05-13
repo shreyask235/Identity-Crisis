@@ -1,12 +1,12 @@
 {
   "version": 2,
-  "dgSpecHash": "YdIce/ENGRI=",
+  "dgSpecHash": "NYpxLA3p+IM=",
   "success": true,
-  "projectFilePath": "C:\\Users\\Muddanna\\Downloads\\Identity-Crisis-main\\Identity-Crisis-main\\MyApplication.csproj",
+  "projectFilePath": "C:\\Users\\isher\\OneDrive\\Desktop\\final_oge_project\\Identity-Crisis-main-FINAL-SPRINT\\MyApplication.csproj",
   "expectedPackageFiles": [
-    "C:\\Users\\Muddanna\\.nuget\\packages\\microsoft.aspnetcore.app.internal.assets\\10.0.3\\microsoft.aspnetcore.app.internal.assets.10.0.3.nupkg.sha512",
-    "C:\\Users\\Muddanna\\.nuget\\packages\\mudblazor\\9.0.0\\mudblazor.9.0.0.nupkg.sha512",
-    "C:\\Users\\Muddanna\\.nuget\\packages\\questpdf\\2026.5.0\\questpdf.2026.5.0.nupkg.sha512"
+    "C:\\Users\\isher\\.nuget\\packages\\microsoft.aspnetcore.app.internal.assets\\10.0.5\\microsoft.aspnetcore.app.internal.assets.10.0.5.nupkg.sha512",
+    "C:\\Users\\isher\\.nuget\\packages\\mudblazor\\9.0.0\\mudblazor.9.0.0.nupkg.sha512",
+    "C:\\Users\\isher\\.nuget\\packages\\questpdf\\2026.5.0\\questpdf.2026.5.0.nupkg.sha512"
   ],
   "logs": []
 }

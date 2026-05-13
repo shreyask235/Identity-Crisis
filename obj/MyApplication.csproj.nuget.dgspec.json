@@ -1,20 +1,20 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\Muddanna\\Downloads\\Identity-Crisis-main\\Identity-Crisis-main\\MyApplication.csproj": {}
+    "C:\\Users\\isher\\OneDrive\\Desktop\\final_oge_project\\Identity-Crisis-main-FINAL-SPRINT\\MyApplication.csproj": {}
   },
   "projects": {
-    "C:\\Users\\Muddanna\\Downloads\\Identity-Crisis-main\\Identity-Crisis-main\\MyApplication.csproj": {
+    "C:\\Users\\isher\\OneDrive\\Desktop\\final_oge_project\\Identity-Crisis-main-FINAL-SPRINT\\MyApplication.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\Muddanna\\Downloads\\Identity-Crisis-main\\Identity-Crisis-main\\MyApplication.csproj",
+        "projectUniqueName": "C:\\Users\\isher\\OneDrive\\Desktop\\final_oge_project\\Identity-Crisis-main-FINAL-SPRINT\\MyApplication.csproj",
         "projectName": "MyApplication",
-        "projectPath": "C:\\Users\\Muddanna\\Downloads\\Identity-Crisis-main\\Identity-Crisis-main\\MyApplication.csproj",
-        "packagesPath": "C:\\Users\\Muddanna\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\Muddanna\\Downloads\\Identity-Crisis-main\\Identity-Crisis-main\\obj\\",
+        "projectPath": "C:\\Users\\isher\\OneDrive\\Desktop\\final_oge_project\\Identity-Crisis-main-FINAL-SPRINT\\MyApplication.csproj",
+        "packagesPath": "C:\\Users\\isher\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\isher\\OneDrive\\Desktop\\final_oge_project\\Identity-Crisis-main-FINAL-SPRINT\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "C:\\Users\\Muddanna\\AppData\\Roaming\\NuGet\\NuGet.Config"
+          "C:\\Users\\isher\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net10.0"
@@ -38,7 +38,7 @@
           "auditLevel": "low",
           "auditMode": "all"
         },
-        "SdkAnalysisLevel": "10.0.100"
+        "SdkAnalysisLevel": "10.0.200"
       },
       "frameworks": {
         "net10.0": {
@@ -47,7 +47,7 @@
             "Microsoft.AspNetCore.App.Internal.Assets": {
               "suppressParent": "All",
               "target": "Package",
-              "version": "[10.0.3, )",
+              "version": "[10.0.5, )",
               "autoReferenced": true
             },
             "MudBlazor": {
@@ -78,7 +78,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.103/PortableRuntimeIdentifierGraph.json",
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.201/PortableRuntimeIdentifierGraph.json",
           "packagesToPrune": {
             "Microsoft.AspNetCore": "(,10.0.32767]",
             "Microsoft.AspNetCore.Antiforgery": "(,10.0.32767]",
