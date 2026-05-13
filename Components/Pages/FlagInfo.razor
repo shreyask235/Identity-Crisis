@@ -1,0 +1,201 @@
+﻿@page "/flag-info"
+
+@using MudBlazor
+
+<MudContainer MaxWidth="MaxWidth.False"
+              Class="pa-6"
+              Style="background-color:#0f172a; min-height:100vh;">
+
+    <!-- HEADER -->
+    <MudPaper Elevation="0"
+              Class="pa-6 mb-6"
+              Style="background:linear-gradient(90deg,#1e293b 0%, #172033 100%);
+                     border-radius:16px;">
+
+        <MudText Typo="Typo.h3"
+                 Style="color:white; font-weight:700;">
+            Flag Detection Overview
+        </MudText>
+
+        <MudText Typo="Typo.subtitle1"
+                 Class="mt-2"
+                 Style="color:#94a3b8;">
+            Security and access flags used to identify risky employee account activity.
+        </MudText>
+
+    </MudPaper>
+
+    <!-- FLAG CARDS -->
+    
+    <MudGrid Spacing="4" >
+
+        <!-- INACTIVE + PRIVILEGED -->
+       <MudItem xs="12" md="4">
+            <MudPaper Elevation="4"
+                      Class="pa-5"
+                      Style="background-color:#1e293b;
+                             border-radius:16px;
+                             border-left:5px solid #ef4444;
+                             height:100%;">
+
+                <div class="d-flex align-center mb-8">
+
+                    <MudIcon Icon="@Icons.Material.Filled.AdminPanelSettings"
+                             Size="Size.Large"
+                             Style="color:#ef4444; margin-right:12px;" />
+
+                    <MudText Typo="Typo.h5"
+                             Style="color:white; font-weight:700;">
+                        Inactive Users with Privileged Access
+                    </MudText>
+
+                </div>
+
+                <MudDivider Class="mb-8" />
+
+                <MudText Typo="Typo.body1"
+                         Style="color:#cbd5e1; line-height:1.8;">
+                    These are employee accounts marked as inactive that still
+                    maintain elevated permissions such as administrator,
+                    security, financial, or system management access.
+                </MudText>
+
+                <MudAlert Severity="Severity.Error"
+                          Dense="true"
+                          Variant="Variant.Filled"
+                          Class="mt-4">
+                    High Risk: Dormant privileged accounts are common targets for unauthorized access.
+                </MudAlert>
+
+            </MudPaper>
+        </MudItem>
+
+        <!-- INACTIVE + ANY ACCESS -->
+        
+        <MudItem xs="12" md="4">
+            <MudPaper Elevation="4"
+                      Class="pa-5"
+                      Style="background-color:#1e293b;
+                             border-radius:16px;
+                             border-left:5px solid #ffb940;
+                             height:100%;">
+
+                <div class="d-flex align-center mb-8">
+
+                    <MudIcon Icon="@Icons.Material.Filled.NoAccounts"
+                             Size="Size.Large"
+                             Style="color:#e0b34a; margin-right:12px;" />
+
+                    <MudText Typo="Typo.h5"
+                             Style="color:white; font-weight:700;">
+                        Inactive Users with Any Access
+                    </MudText>
+
+                </div>
+
+                <MudDivider Class="mb-8" />
+
+                <MudText Typo="Typo.body1"
+                         Style="color:#cbd5e1; line-height:1.8;">
+                    These accounts belong to inactive employees who still retain
+                    access to company applications, systems, or internal resources.
+                </MudText>
+
+                <MudAlert Severity="Severity.Warning"
+                          Dense="true"
+                          Variant="Variant.Filled"
+                          Class="mt-4">
+                    Medium Risk: Access should normally be removed once a user becomes inactive.
+                </MudAlert>
+
+            </MudPaper>
+        </MudItem>
+
+       
+        <!-- ACTIVE + MANAGERIAL -->
+       <MudItem xs="12" md="4">
+            <MudPaper Elevation="4"
+                      Class="pa-5"
+                      Style="background-color:#1e293b;
+                             border-radius:16px;
+                             border-left:5px solid #3b82f6;
+                             height:100%;">
+
+                <div class="d-flex align-center mb-8">
+
+                    <MudIcon Icon="@Icons.Material.Filled.Groups"
+                             Size="Size.Large"
+                             Style="color:#3b82f6; margin-right:12px;" />
+
+                    <MudText Typo="Typo.h5"
+                             Style="color:white; font-weight:700;">
+                        Non-Privileged Active Users with Privileged Access
+                    </MudText>
+
+                </div>
+
+                <MudDivider Class="mb-8" />
+
+                <MudText Typo="Typo.body1"
+                         Style="color:#cbd5e1; line-height:1.8;">
+                    Active employees with privileged or approval-based permissions
+                    that allow them to oversee users, authorize requests,
+                    or manage department-level resources.
+                </MudText>
+
+                <MudAlert Severity="Severity.Info"
+                          Dense="true"
+                          Variant="Variant.Filled"
+                          Class="mt-4">
+                    Informational: These accounts should be periodically reviewed for necessity.
+                </MudAlert>
+
+            </MudPaper>
+        </MudItem>
+        
+
+
+
+            
+
+
+    </MudGrid>
+    <MudPaper Class="pa-6" Style="width:100%; max-width:700px;">
+    <MudText Typo="Typo.h6" Class="mb-4">
+        User Access Overview
+    </MudText>
+
+    <MudChart ChartType="ChartType.Column"
+              Labels="@_labels"
+              Series="@_series"
+              Height="300px" />
+        
+</MudPaper>
+
+@code {
+    // X-axis categories
+    private string[] _labels =
+    {
+        "Inactive + Privileged",
+        "Inactive + Access",
+        "Active Non-Privileged + Privileged Access"
+    };
+
+    // Each series is a bar set (we only need one series here)
+    private List<ChartSeries> _series = new()
+    {
+        new ChartSeries
+        {
+            Name = "Users",
+            Data = new double[]
+            {
+                12,  // inactive privileged users
+                35,  // inactive users with access
+                8    // active non-privileged with privileged access
+            }
+        }
+    };
+}
+    
+
+</MudContainer>
