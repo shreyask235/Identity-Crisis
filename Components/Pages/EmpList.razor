@@ -354,7 +354,7 @@ else
             var severityCounts = _dataMgr.GetInactiveUsersPerDepartmentBySeverity();
 
             var entries = _dataMgr.oge_data
-                .GroupBy(x => x.Uid)
+                .GroupBy(x => x.IdentityId)
                 .Select(group =>
                 {
                     var first = group.First();

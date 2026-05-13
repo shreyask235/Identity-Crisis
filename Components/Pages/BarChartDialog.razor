@@ -7,16 +7,43 @@
     </TitleContent>
 
     <DialogContent>
-        <div style="width:100%; overflow-x:auto;">
-            <MudChart ChartType="@ChartType" ChartLabels="@ChartLabels" ChartSeries="@ChartSeries"
-                      ChartOptions="@ChartOptions" Height="500px" Width="100%" />
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+
+            <!-- CHART ON TOP -->
+            <div style="width:100%; height:600px;">
+                <MudChart ChartType="@ChartType"
+                          ChartLabels="@ChartLabels"
+                          ChartSeries="@ChartSeries"
+                          ChartOptions="@ChartOptions"
+                          Height="600px"
+                          Width="100%" />
+            </div>
+
+            <!-- COMPACT DEPARTMENT LEGEND BELOW -->
+            <div style="border-top: 1px solid var(--mud-palette-divider); padding-top: 6px;">
+                <MudText Typo="Typo.caption" Class="mb-1" Style="color: var(--mud-palette-text-secondary);">
+                    All Departments
+                </MudText>
+                <div style="display: flex; flex-wrap: wrap; gap: 6px; max-height: 80px; overflow-y: auto;">
+                    @foreach (var (dept, i) in ChartSeries.Select((s, i) => (s.Name, i)))
+                    {
+                        <div @onclick="() => _selectedIndex = i"
+                             style="@($"display:flex; align-items:center; gap:4px; padding: 2px 8px; border-radius:12px; cursor:pointer; border: 1px solid {GetColor(i)}; background:{(_selectedIndex == i ? GetColor(i) + "33" : "transparent")}")">
+                            <div style="@($"width:8px; height:8px; border-radius:50%; background:{GetColor(i)};")"></div>
+                            <MudText Typo="Typo.caption">@dept</MudText>
+                            <MudText Typo="Typo.caption" Style="opacity:0.7;">
+                                @(DeptTotals.Count > i ? DeptTotals[i].Total : 0)
+                            </MudText>
+                        </div>
+                    }
+                </div>
+            </div>
+
         </div>
     </DialogContent>
 
     <DialogActions>
-        <MudButton OnClick="Close" Color="Color.Primary" Variant="Variant.Filled">
-            Close
-        </MudButton>
+        <MudButton OnClick="Close" Color="Color.Primary" Variant="Variant.Filled">Close</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -28,6 +55,25 @@
     [Parameter] public string[] ChartLabels { get; set; } = Array.Empty<string>();
     [Parameter] public List<ChartSeries<double>> ChartSeries { get; set; } = new();
     [Parameter] public BarChartOptions ChartOptions { get; set; } = new();
+    [Parameter] public List<(string Dept, int Total)> DeptTotals { get; set; } = new();
+
+    private int _selectedIndex = -1;
+
+    protected override void OnParametersSet()
+    {
+        ChartOptions.ShowLegend = false;
+    }
+
+    private static readonly string[] DeptColors =
+    {
+        "#E15759", "#F28E2B", "#4E79A7",
+        "#76B7B2", "#59A14F", "#EDC948",
+        "#B07AA1", "#FF9DA7", "#9C755F",
+        "#BAB0AC", "#1F77B4", "#FF7F0E",
+        "#2CA02C", "#D62728", "#9467BD", "#8C564B"
+    };
+
+    private string GetColor(int i) => DeptColors[i % DeptColors.Length];
 
     void Close() => MudDialog.Close();
 }

@@ -10,3 +10,24 @@
     URL.revokeObjectURL(url);
   };
 </script>
+<script>
+    window.getAllFlagComments = () => {
+        const results = [];
+
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+
+            if (key.endsWith("_reason")) {
+                const baseKey = key.replace("_reason", "");
+
+                results.push({
+                    key: baseKey,
+                    reason: localStorage.getItem(baseKey + "_reason") || "",
+                    flagged: localStorage.getItem(baseKey + "_flagged") || "No"
+                });
+            }
+        }
+
+        return results;
+    };
+</script>

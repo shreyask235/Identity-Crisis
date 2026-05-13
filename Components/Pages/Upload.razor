@@ -5,48 +5,83 @@
 @inject DataMgr DataMgr
 @inject NavigationManager NavigationManager
 
-
-
 <PageTitle>Upload CSV</PageTitle>
 
-<div class="upload-page">
-    <h1 class="upload-title">Upload CSV file</h1>
+<div class="export-page">
+
+    <h1 class="upload-title">Upload CSV File</h1>
 
     <div class="upload-card">
+
+        <!-- LEFT -->
         <div class="upload-left">
+
             <div class="field">
                 <label>Select CSV file</label>
+
                 <label class="file-pick">
                     <i class="ti ti-upload"></i>
-                    <span>@(uploadedFile is null ? "Choose a .csv file…" : uploadedFile.Name)</span>
-                    <InputFile OnChange="HandleFileSelected" accept=".csv" style="display:none" />
+                    <span>
+                        @(uploadedFile is null ? "Choose a .csv file…" : uploadedFile.Name)
+                    </span>
+
+                    <InputFile OnChange="HandleFileSelected"
+                               accept=".csv"
+                               style="display:none" />
                 </label>
             </div>
 
-            <button class="upload-btn" @onclick="UploadAsync" disabled="@(uploadedFile is null || IsLoading)">
-                @(IsLoading ? "Uploading…" : "Upload")
+            <button class="upload-btn"
+                    @onclick="UploadAsync"
+                    disabled="@(uploadedFile is null || IsLoading)">
+
+                @if (IsLoading)
+                {
+                    <span>Uploading...</span>
+                }
+                else
+                {
+                    <span>Upload File</span>
+                }
+
             </button>
 
             @if (!string.IsNullOrWhiteSpace(StatusMessage))
             {
                 <div class="status-msg @(StatusMessage.Contains("failed") ? "error" : "ready")">
-                    <i class="ti @(StatusMessage.Contains("failed") ? "ti-alert-circle" : "ti-circle-check")"></i>
                     @StatusMessage
                 </div>
             }
+
         </div>
 
+        <!-- RIGHT -->
+        <div class="upload-right">
+
+            <div class="preview">
+
+                <div class="icon-ring">
+                    <MudIcon Icon="@Icons.Material.Filled.UploadFile"
+                             Style="font-size:60px; color:#3ecf8e;" />
+                </div>
+
+                <div class="prev-lbl">UPLOAD FILE</div>
+
+                <div class="file-badge">
+                    @(uploadedFile?.Name ?? "No file selected")
+                </div>
+
+            </div>
+
+        </div>
 
     </div>
 </div>
-@code {
-    private string FileName = string.Empty;
-    private string Description = string.Empty;
-    private string CurrentFileName = "No file selected";
-    private string StatusMessage = string.Empty;
 
+@code {
     private IBrowserFile? uploadedFile;
     private bool IsLoading;
+    private string StatusMessage = string.Empty;
 
     private void HandleFileSelected(InputFileChangeEventArgs e)
     {
@@ -58,8 +93,6 @@
             return;
         }
 
-        CurrentFileName = uploadedFile.Name;
-        FileName = Path.GetFileNameWithoutExtension(uploadedFile.Name);
         StatusMessage = "File ready to upload.";
     }
 
@@ -72,21 +105,18 @@
         }
 
         IsLoading = true;
-        StatusMessage = string.Empty;
+        StatusMessage = "";
 
         try
         {
-            await using var stream = uploadedFile.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024);
-        
-            // Ensure you are using the Async version we created in the previous step
+            await using var stream =
+                uploadedFile.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024);
+
             await DataMgr.LoadCsvAsync(stream);
 
             StatusMessage = "Upload successful! Redirecting...";
 
-            // Give the user a tiny bit of time to see the success message (optional)
             await Task.Delay(1000);
-
-            // Redirect to the home page
             NavigationManager.NavigateTo("/");
         }
         catch (Exception ex)
