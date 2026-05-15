@@ -99,10 +99,26 @@ else
             <MudToggleItem Value="@("inactive")">Inactive</MudToggleItem>
         </MudToggleGroup>
 
+        <MudToggleGroup T="string" Value="@_riskTypeFilter" ValueChanged="@(v => _riskTypeFilter = v ?? "")"
+            Outline="true" Delimiters="true" Dense="true">
+            <MudToggleItem Value="@("")">All</MudToggleItem>
+            <MudToggleItem Value="@("inactive_manager")">Inactive w/ Privileged Access</MudToggleItem>
+            <MudToggleItem Value="@("inactive_access")">Inactive w/ Any Access</MudToggleItem>
+            <MudToggleItem Value="@("elevated")">Active w/ Privileged Access</MudToggleItem>
+        </MudToggleGroup>
+
+        <MudCheckBox @bind-Value="_onlyManualFlagged" Label="Show Manual Flags Only"
+             Color="Color.Warning" Dense="true" />
+
         <MudCheckBox @bind-Value="_onlyManagers" Label="Show Managers Only"
                      Color="Color.Primary" Dense="true" />
+        <MudCheckBox @bind-Value="_onlyNonManagers" Label="Show Non-Managers Only"
+             Color="Color.Secondary" Dense="true" />
+
         <MudCheckBox @bind-Value="_onlyFlagged" Label="Show Flagged Only"
                      Color="Color.Error" Dense="true" />
+
+        
 
         <MudTextField @bind-Value="_deptSearchString"
                       Label="Filter by Department"
@@ -208,6 +224,8 @@ else
                 </CellTemplate>
             </TemplateColumn>
 
+
+
             <TemplateColumn Title="System Access">
                 <CellTemplate>
                     <div class="d-flex flex-wrap gap-1">
@@ -301,6 +319,9 @@ else
     private bool _isLoading = true;
     private string? _loadError = null;
     private bool _sortNameByLength = false;
+    private bool _onlyNonManagers = false;
+
+    private string _riskTypeFilter = "";
 
     private List<DeptAccessDebug> DebugData = new();
     private bool ShowDebug = false;
@@ -309,6 +330,8 @@ else
 
     private string _statusFilter = "";
     private string _severityFilter = "";
+
+    private bool _onlyManualFlagged = false;
     private bool _onlyManagers = false;
     private bool _onlyFlagged = false;
     private string _deptSearchString = "";
@@ -350,6 +373,8 @@ else
 
             _dataMgr = DataManager;
             DebugData = _dataMgr.GetAccessDebugInfo();
+
+            _riskTypeFilter = "";
 
             var severityCounts = _dataMgr.GetInactiveUsersPerDepartmentBySeverity();
 
@@ -546,6 +571,9 @@ private async Task ToggleManualFlag(ColumnData user)
         _onlyFlagged      = false;
         _deptSearchString = "";
         _searchString     = "";
+        _onlyManualFlagged = false;
+        _riskTypeFilter = "";
+        _onlyNonManagers = false;
     }
 
     private Func<ColumnData, bool> _quickFilter => x =>
@@ -572,7 +600,22 @@ private async Task ToggleManualFlag(ColumnData user)
             if (!matchesSeverity) return false;
         }
 
+        if (_onlyManualFlagged && !IsManuallyFlagged(x)) return false;
+
+        if (!string.IsNullOrEmpty(_riskTypeFilter))
+        {
+            bool matchesRisk = _riskTypeFilter switch
+            {
+                "inactive_manager" => IsInactiveManager(x),
+                "inactive_access"  => IsInactiveWithAccess(x) && !IsInactiveManager(x),
+                "elevated"         => x.IsElevatedAccess && !IsInactiveManager(x) && !IsInactiveWithAccess(x),
+                _                  => true
+            };
+            if (!matchesRisk) return false;
+        }
+
         if (_onlyManagers && !IsManager(x)) return false;
+        if (_onlyNonManagers &&  IsManager(x))    return false; 
         if (_onlyFlagged  && !IsFlagged(x)) return false;
 
         if (!string.IsNullOrWhiteSpace(_deptSearchString) &&
@@ -602,7 +645,7 @@ private async Task ToggleManualFlag(ColumnData user)
         if (IsInactiveWithAccess(row))
             return "background-color: rgba(220,80,80,0.15) !important;";
         if (row.IsElevatedAccess)
-            return "background-color: rgba(220,150,0,0.12) !important;";
+            return "background-color: rgba(242,142,43,0.12) !important;";
         if (IsManuallyFlagged(row))
             return "background-color: rgba(100,100,220,0.12) !important;";
         return "";

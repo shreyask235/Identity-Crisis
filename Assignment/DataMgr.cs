@@ -124,13 +124,13 @@ public class DataMgr
     {
         // Walk up from the assembly location to find the content root
         var baseDir = AppContext.BaseDirectory;
-        _csvFilePath = Path.Combine(baseDir, "Francis Tuttle.csv");
+        _csvFilePath = Path.Combine(baseDir, "Francis Tuttle Identities_Basic.csv");
 
         // Fallback: try a few common locations
         if (!File.Exists(_csvFilePath))
         {
             var projectDir = Directory.GetCurrentDirectory();
-            _csvFilePath = Path.Combine(projectDir, "Francis Tuttle.csv");
+            _csvFilePath = Path.Combine(projectDir, "Francis Tuttle Identities_Basic.csv");
         }
     }
 

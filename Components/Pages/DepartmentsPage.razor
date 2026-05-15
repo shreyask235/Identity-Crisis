@@ -85,6 +85,7 @@
                     <MudSelectItem Value="@("inactive")">Inactive per Department</MudSelectItem>
                     <MudSelectItem Value="@("severity")">Severity per Department</MudSelectItem>
                     <MudSelectItem Value="@("status")">Status per Department</MudSelectItem>
+                    <MudSelectItem Value="@("flagtypes")">Flag Types per Department</MudSelectItem>
                 </MudSelect>
 
                 @if (_selectedView == "inactive")
@@ -109,6 +110,15 @@
                         <MudButton Color="@(_chartType == "stacked"   ? Color.Primary : Color.Default)" OnClick='() => SetChartType("stacked")'>Stacked</MudButton>
                         <MudButton Color="@(_chartType == "diverging" ? Color.Primary : Color.Default)" OnClick='() => SetChartType("diverging")'>Diverging</MudButton>
                         <MudButton Color="@(_chartType == "heatmap"   ? Color.Primary : Color.Default)" OnClick='() => SetChartType("heatmap")'>Heatmap</MudButton>
+                    </MudButtonGroup>
+                }
+                else if (_selectedView == "flagtypes")
+                {
+                    <MudButtonGroup Variant="Variant.Outlined" Size="Size.Small">
+                        <MudButton Color="@(_chartType == "bar"     ? Color.Primary : Color.Default)" OnClick='() => SetChartType("bar")'>Bar</MudButton>
+                        <MudButton Color="@(_chartType == "pie"     ? Color.Primary : Color.Default)" OnClick='() => SetChartType("pie")'>Pie</MudButton>
+                        <MudButton Color="@(_chartType == "stacked" ? Color.Primary : Color.Default)" OnClick='() => SetChartType("stacked")'>Stacked</MudButton>
+                        <MudButton Color="@(_chartType == "heatmap" ? Color.Primary : Color.Default)" OnClick='() => SetChartType("heatmap")'>Heatmap</MudButton>
                     </MudButtonGroup>
                 }
 
@@ -151,7 +161,7 @@
                 @RenderSeverityGroupedHBar()
             }
         }
-        else
+        else if (_selectedView == "status")
         {
             <MudText Typo="Typo.subtitle2" Class="mb-3" Style="color:var(--mud-palette-text-secondary);">
                 Active / Inactive Status per Department
@@ -173,6 +183,31 @@
                 @RenderStatusGroupedHBar()
             }
         }
+        else if (_selectedView == "flagtypes")
+        {
+            <MudText Typo="Typo.subtitle2" Class="mb-3" Style="color:var(--mud-palette-text-secondary);">
+                Flag Types per Department — Inactive+Privileged / Inactive+Access / Elevated Access
+            </MudText>
+            @if (_chartType == "pie")
+            {
+                <div style="position:relative; display:flex; justify-content:center; align-items:flex-start; gap:32px; flex-wrap:wrap;">
+                    @RenderFlagTypesPie()
+                    @RenderFlagTypesPieLegend()
+                </div>
+            }
+            else if (_chartType == "heatmap")
+            {
+                @RenderFlagTypesHeatmap()
+            }
+            else if (_chartType == "stacked")
+            {
+                @RenderFlagTypesStackedHBar()
+            }
+            else
+            {
+                @RenderFlagTypesGroupedHBar()
+            }
+        }
 
     </MudItem>
 </MudGrid>
@@ -183,18 +218,13 @@
     private List<(string Dept, int Total)> _deptTotals = new();
     private Dictionary<string, (int Danger, int Attention, int Safe)> _severityData = new();
     private Dictionary<string, (int Active, int Inactive)> _statusData = new();
-    private int _maxSeverity = 1, _maxStatus = 1, _maxInactive = 1;
+    private Dictionary<string, (int InactivePrivileged, int InactiveAccess, int ElevatedAccess)> _flagTypesData = new();
 
-    private static readonly (int Danger, int Attention, int Safe) _defaultSev = (0, 0, 0);
-    private static readonly (int Active, int Inactive)            _defaultSt  = (0, 0);
+    private int _maxSeverity = 1, _maxStatus = 1, _maxInactive = 1, _maxFlagTypes = 1;
 
-    private List<ChartSeries<double>> _severitySeries = new();
-    private string[] _severityLabels = Array.Empty<string>();
-    private ChartOptions _severityChartOptions = new();
-
-    private List<ChartSeries<double>> _statusSeries = new();
-    private string[] _statusLabels = Array.Empty<string>();
-    private ChartOptions _statusChartOptions = new();
+    private static readonly (int Danger, int Attention, int Safe)               _defaultSev  = (0, 0, 0);
+    private static readonly (int Active, int Inactive)                           _defaultSt   = (0, 0);
+    private static readonly (int InactivePrivileged, int InactiveAccess, int ElevatedAccess) _defaultFlag = (0, 0, 0);
 
     // ── UI state ──────────────────────────────────────────────────────────────
     private string _chartType    = "bar";
@@ -212,15 +242,18 @@
         "#B07AA1","#FF9DA7","#9C755F","#BAB0AC","#1F77B4","#FF7F0E",
         "#2CA02C","#D62728","#9467BD","#8C564B"
     };
+
+    // Flag type colours — red = inactive+privileged, amber = inactive+access, blue = elevated
+    private static readonly string[] FlagTypeCols  = { "#ef4444", "#f59e0b", "#3b82f6" };
+    private static readonly string[] FlagTypeNames = { "Inactive + Privileged", "Inactive + Access", "Elevated Access" };
+
     private string GetColor(int i) => DeptColors[i % DeptColors.Length];
 
     private string HeatColor(string hex, int value, int max)
     {
         if (max == 0) return hex + "18";
-        double intensity = (double)value / max;
-        // power curve: low values clearly pale, high values fully saturated
-        intensity = Math.Pow(intensity, 0.6);
-        int alpha = (int)(18 + intensity * 237); // 18 (≈7%) → 255 (100%)
+        double intensity = Math.Pow((double)value / max, 0.6);
+        int alpha = (int)(18 + intensity * 237);
         return hex + alpha.ToString("X2");
     }
 
@@ -258,6 +291,15 @@
                     return new SidebarItem(d.Dept, c, tst > 0 ? (double)c / tst * 100 : 0);
                 }).ToList();
                 break;
+            case "flagtypes":
+                var tf = _deptTotals.Sum(d => { var f = _flagTypesData.GetValueOrDefault(d.Dept, _defaultFlag); return f.InactivePrivileged + f.InactiveAccess + f.ElevatedAccess; });
+                _sidebarSubtitle = "Inactive+Priv / Inactive+Access / Elevated";
+                _sidebarItems = _deptTotals.Select((d, i) => {
+                    var f = _flagTypesData.GetValueOrDefault(d.Dept, _defaultFlag);
+                    var c = f.InactivePrivileged + f.InactiveAccess + f.ElevatedAccess;
+                    return new SidebarItem(d.Dept, c, tf > 0 ? (double)c / tf * 100 : 0);
+                }).ToList();
+                break;
             default:
                 var ti = _deptTotals.Sum(d => d.Total);
                 _sidebarSubtitle = "Inactive employees";
@@ -268,63 +310,96 @@
     }
 
     protected override Task OnInitializedAsync()
+{
+    var allRows = data.EmployeeList;
+
+    var dangerousUids = new HashSet<string>(data.GetDangerousInactiveUsers());
+    var elevatedUids  = new HashSet<string>(data.GetElevatedAccessUsers());
+
+    // Deduplicate to one record per person, merging their access names
+    var stamped = allRows
+        .GroupBy(e => e.IdentityId?.Trim())
+        .Where(g => !string.IsNullOrWhiteSpace(g.Key))
+        .Select(g =>
+        {
+            var first = g.First();
+            first.AccessDisplayName = string.Join(", ", g
+                .Select(r => r.AccessDisplayName?.Trim())
+                .Where(s => !string.IsNullOrWhiteSpace(s)
+                         && !s.Contains("Employee",     StringComparison.OrdinalIgnoreCase)
+                         && !s.Contains("Base Account", StringComparison.OrdinalIgnoreCase))
+                .Distinct());
+            first.IsElevatedAccess    = elevatedUids.Contains(first.Uid);
+            first.IsDangerousInactive = dangerousUids.Contains(first.IdentityId?.Trim());
+            return first;
+        })
+        .ToList();
+
+    bool IsManager(ColumnData e) =>
+        e.IsManager is not null &&
+        (e.IsManager.Equals("TRUE", StringComparison.OrdinalIgnoreCase) || e.IsManager == "1");
+
+    bool IsInactiveManager(ColumnData e) =>
+        IsManager(e) &&
+        (e.cloudLifecycleState == "inactive" || string.IsNullOrWhiteSpace(e.cloudLifecycleState));
+
+    bool IsInactiveWithAccess(ColumnData e) =>
+        (e.cloudLifecycleState == "inactive" || string.IsNullOrWhiteSpace(e.cloudLifecycleState))
+        && !string.IsNullOrWhiteSpace(e.AccessDisplayName);
+
+    // ── inactive totals per dept (unique people only) ────────────────────
+    _deptTotals = stamped
+        .Where(e => e.cloudLifecycleState == "inactive"
+                 || string.IsNullOrWhiteSpace(e.cloudLifecycleState))
+        .GroupBy(e => string.IsNullOrWhiteSpace(e.Department) ? "Unknown" : e.Department)
+        .Select(g => (Dept: g.Key, Total: g.Count()))
+        .OrderByDescending(x => x.Total)
+        .ToList();
+
+    _maxInactive = _deptTotals.Count > 0 ? _deptTotals.Max(x => x.Total) : 1;
+
+    // ── severity data ────────────────────────────────────────────────────
+    foreach (var dept in _deptTotals)
     {
-        var counts       = data.GetInactiveUsersPerDepartmentBySeverity();
-        var allEmployees = data.EmployeeList;
-
-        _deptTotals = counts
-            .Select(x => (Dept: x.Key, Total: x.Value.Values.Sum()))
-            .OrderByDescending(x => x.Total)
-            .ToList();
-
-        _maxInactive = _deptTotals.Count > 0 ? _deptTotals.Max(x => x.Total) : 1;
-
-        var dangerous  = new HashSet<string>(data.GetDangerousInactiveUsers());
-        var attention  = new HashSet<string>(data.GetAttentionUsers());
-        var allFlagged = new HashSet<string>(dangerous);
-        allFlagged.UnionWith(attention);
-        allFlagged.UnionWith(data.GetManualFlags());
-
-        _severityLabels = _deptTotals.Select(x => x.Dept).ToArray();
-        foreach (var dept in _deptTotals)
-        {
-            var du = allEmployees.Where(e => e.Department == dept.Dept).Select(e => e.IdentityId).ToHashSet();
-            var d  = dangerous.Intersect(du).Count();
-            var a  = attention.Intersect(du).Count();
-            var s  = du.Count - allFlagged.Intersect(du).Count();
-            _severityData[dept.Dept] = (d, a, s);
-            _maxSeverity = Math.Max(_maxSeverity, Math.Max(d, Math.Max(a, s)));
-        }
-
-        _severitySeries = new List<ChartSeries<double>>
-        {
-            new() { Name = "Danger",    Data = _deptTotals.Select(x => (double)_severityData[x.Dept].Danger).ToArray() },
-            new() { Name = "Attention", Data = _deptTotals.Select(x => (double)_severityData[x.Dept].Attention).ToArray() },
-            new() { Name = "Safe",      Data = _deptTotals.Select(x => (double)_severityData[x.Dept].Safe).ToArray() }
-        };
-        _severityChartOptions = new ChartOptions { ChartPalette = new[] { "#E15759", "#EDC948", "#59A14F" }, ShowLegend = true };
-
-        _statusLabels = _deptTotals.Select(x => x.Dept).ToArray();
-        foreach (var dept in _deptTotals)
-        {
-            var de = allEmployees.Where(e => e.Department == dept.Dept).ToList();
-            var ac = de.Count(e => e.cloudLifecycleState == "active");
-            var ic = de.Count(e => e.cloudLifecycleState == "inactive" || string.IsNullOrWhiteSpace(e.cloudLifecycleState));
-            _statusData[dept.Dept] = (ac, ic);
-            _maxStatus = Math.Max(_maxStatus, Math.Max(ac, ic));
-        }
-
-        _statusSeries = new List<ChartSeries<double>>
-        {
-            new() { Name = "Active",   Data = _deptTotals.Select(x => (double)_statusData[x.Dept].Active).ToArray() },
-            new() { Name = "Inactive", Data = _deptTotals.Select(x => (double)_statusData[x.Dept].Inactive).ToArray() }
-        };
-        _statusChartOptions = new ChartOptions { ChartPalette = new[] { "#4E79A7", "#E15759" }, ShowLegend = true };
-
-        BuildSidebar();
-        return Task.CompletedTask;
+        var du = stamped.Where(e => e.Department == dept.Dept).ToList();
+        var d  = du.Count(e => e.IsDangerousInactive || IsInactiveManager(e));
+        var a  = du.Count(e => !e.IsDangerousInactive && !IsInactiveManager(e) && (IsInactiveWithAccess(e) || e.IsElevatedAccess));
+        var s  = du.Count(e => !e.IsDangerousInactive && !IsInactiveManager(e) && !IsInactiveWithAccess(e) && !e.IsElevatedAccess);
+        _severityData[dept.Dept] = (d, a, s);
+        _maxSeverity = Math.Max(_maxSeverity, Math.Max(d, Math.Max(a, s)));
     }
 
+    // ── status data ──────────────────────────────────────────────────────
+    foreach (var dept in _deptTotals)
+    {
+        var du = stamped.Where(e => e.Department == dept.Dept).ToList();
+        var ac = du.Count(e => string.Equals(e.cloudLifecycleState, "active", StringComparison.OrdinalIgnoreCase));
+        var ic = du.Count(e => e.cloudLifecycleState == "inactive" || string.IsNullOrWhiteSpace(e.cloudLifecycleState));
+        _statusData[dept.Dept] = (ac, ic);
+        _maxStatus = Math.Max(_maxStatus, Math.Max(ac, ic));
+    }
+
+    // ── flag types data ──────────────────────────────────────────────────
+    foreach (var dept in _deptTotals)
+    {
+        var du = stamped.Where(e => e.Department == dept.Dept).ToList();
+
+        int inactivePrivileged = du.Count(e => e.IsDangerousInactive || IsInactiveManager(e));
+
+        int inactiveAccess = du.Count(e =>
+            !e.IsDangerousInactive &&
+            !IsInactiveManager(e) &&
+            IsInactiveWithAccess(e));
+
+        int elevatedAccess = du.Count(e => e.IsElevatedAccess);
+
+        _flagTypesData[dept.Dept] = (inactivePrivileged, inactiveAccess, elevatedAccess);
+        _maxFlagTypes = Math.Max(_maxFlagTypes, Math.Max(inactivePrivileged, Math.Max(inactiveAccess, elevatedAccess)));
+    }
+
+    BuildSidebar();
+    return Task.CompletedTask;
+}
     private void NavigateToDept(string dept)
     {
         _selectedDept = dept;
@@ -332,10 +407,9 @@
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    //  RENDERERS
+    //  EXISTING RENDERERS (unchanged)
     // ══════════════════════════════════════════════════════════════════════════
 
-    // ── Inactive: horizontal bar ──────────────────────────────────────────────
     private RenderFragment RenderInactiveHBar()
     {
         int n      = _deptTotals.Count;
@@ -350,44 +424,32 @@
                     int    barW = (int)(dept.Total / max * HBarPlot);
                     string col  = GetColor(i);
                     int    midY = y + HBarH / 2 + 4;
-
                     @((MarkupString)$"<text x=\"{HBarLeft - 8}\" y=\"{midY}\" text-anchor=\"end\" font-size=\"12\" fill=\"currentColor\" opacity=\"0.85\">{System.Web.HttpUtility.HtmlEncode(dept.Dept)}</text>")
-
-                    <rect class="chart-bar-rect"
-                          x="@HBarLeft" y="@y" width="@barW" height="@HBarH"
-                          rx="3" fill="@col"
-                          @onclick="() => NavigateToDept(dept.Dept)">
+                    <rect class="chart-bar-rect" x="@HBarLeft" y="@y" width="@barW" height="@HBarH"
+                          rx="3" fill="@col" @onclick="() => NavigateToDept(dept.Dept)">
                         <title>@dept.Dept — @dept.Total inactive</title>
                     </rect>
-
                     @((MarkupString)$"<text x=\"{HBarLeft + barW + 5}\" y=\"{midY}\" font-size=\"11\" fill=\"currentColor\" opacity=\"0.75\">{dept.Total}</text>")
                 }
             </svg>
         </div>;
     }
 
-    // ── Inactive: pie chart ───────────────────────────────────────────────────
     private RenderFragment RenderInactivePie()
     {
         int    cx  = 260, cy = 260, r = 240;
-        double tot = _deptTotals.Sum(d => d.Total);
-        if (tot == 0) tot = 1;
-
+        double tot = _deptTotals.Sum(d => d.Total); if (tot == 0) tot = 1;
         var slices = new List<(string path, string col, string dept, int val)>();
         double angle = -Math.PI / 2;
         foreach (var (dept, i) in _deptTotals.Select((d, i) => (d, i)))
         {
             double sweep = dept.Total / tot * 2 * Math.PI;
-            double x1 = cx + r * Math.Cos(angle);
-            double y1 = cy + r * Math.Sin(angle);
-            double x2 = cx + r * Math.Cos(angle + sweep);
-            double y2 = cy + r * Math.Sin(angle + sweep);
+            double x1 = cx + r * Math.Cos(angle), y1 = cy + r * Math.Sin(angle);
+            double x2 = cx + r * Math.Cos(angle + sweep), y2 = cy + r * Math.Sin(angle + sweep);
             int large = sweep > Math.PI ? 1 : 0;
-            string path = $"M{cx},{cy} L{x1:F2},{y1:F2} A{r},{r} 0 {large},1 {x2:F2},{y2:F2} Z";
-            slices.Add((path, GetColor(i), dept.Dept, dept.Total));
+            slices.Add(($"M{cx},{cy} L{x1:F2},{y1:F2} A{r},{r} 0 {large},1 {x2:F2},{y2:F2} Z", GetColor(i), dept.Dept, dept.Total));
             angle += sweep;
         }
-
         return @<svg width="540" height="540" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
             @foreach (var s in slices)
             {
@@ -416,23 +478,16 @@
         </div>;
     }
 
-    // ── Severity: grouped horizontal bar ──────────────────────────────────────
     private RenderFragment RenderSeverityGroupedHBar()
     {
-        int    n     = _deptTotals.Count;
-        int    barH  = 13;
-        int    grpH  = barH * 3 + 6;
-        int    gap   = 10;
-        int    svgH  = n * (grpH + gap) + 20;
-        double max   = _maxSeverity > 0 ? _maxSeverity : 1;
+        int n = _deptTotals.Count, barH = 13, grpH = barH * 3 + 6, gap = 10;
+        int svgH = n * (grpH + gap) + 20;
+        double max = _maxSeverity > 0 ? _maxSeverity : 1;
         string[] sevCols  = { "#E15759", "#EDC948", "#59A14F" };
         string[] sevNames = { "Danger", "Attention", "Safe" };
-
         return @<div style="overflow-x:auto;">
             <div style="display:flex; gap:16px; margin-bottom:8px; flex-wrap:wrap;">
-                @for (int si = 0; si < 3; si++)
-                {
-                    int idx = si;
+                @for (int si = 0; si < 3; si++) { int idx = si;
                     <div style="display:flex; align-items:center; gap:5px; font-size:12px;">
                         <div style="@($"width:12px;height:12px;border-radius:2px;background:{sevCols[idx]};")"></div>
                         <span>@sevNames[idx]</span>
@@ -442,46 +497,31 @@
             <svg width="@HBarWidth" height="@svgH" xmlns="http://www.w3.org/2000/svg">
                 @foreach (var (dept, i) in _deptTotals.Select((d, i) => (d, i)))
                 {
-                    int y0   = i * (grpH + gap) + 4;
-                    int midY = y0 + grpH / 2 + 4;
-                    var sv   = _severityData.GetValueOrDefault(dept.Dept, _defaultSev);
-                    int[]  vals = { sv.Danger, sv.Attention, sv.Safe };
-
+                    int y0 = i * (grpH + gap) + 4, midY = y0 + grpH / 2 + 4;
+                    var sv = _severityData.GetValueOrDefault(dept.Dept, _defaultSev);
+                    int[] vals = { sv.Danger, sv.Attention, sv.Safe };
                     @((MarkupString)$"<text x=\"{HBarLeft - 8}\" y=\"{midY}\" text-anchor=\"end\" font-size=\"12\" fill=\"currentColor\" opacity=\"0.85\">{System.Web.HttpUtility.HtmlEncode(dept.Dept)}</text>")
-
-                    @for (int si = 0; si < 3; si++)
-                    {
-                        int yb   = y0 + si * (barH + 2);
-                        int barW = (int)(vals[si] / max * HBarPlot);
-                        <rect class="chart-bar-rect"
-                              x="@HBarLeft" y="@yb" width="@barW" height="@barH"
-                              rx="2" fill="@sevCols[si]"
-                              @onclick="() => NavigateToDept(dept.Dept)">
+                    @for (int si = 0; si < 3; si++) {
+                        int yb = y0 + si * (barH + 2), barW = (int)(vals[si] / max * HBarPlot);
+                        <rect class="chart-bar-rect" x="@HBarLeft" y="@yb" width="@barW" height="@barH"
+                              rx="2" fill="@sevCols[si]" @onclick="() => NavigateToDept(dept.Dept)">
                             <title>@dept.Dept / @sevNames[si] — @vals[si]</title>
                         </rect>
-                        @if (barW > 0)
-                        {
-                            @((MarkupString)$"<text x=\"{HBarLeft + barW + 4}\" y=\"{yb + barH - 1}\" font-size=\"10\" fill=\"currentColor\" opacity=\"0.6\">{vals[si]}</text>")
-                        }
+                        @if (barW > 0) { @((MarkupString)$"<text x=\"{HBarLeft + barW + 4}\" y=\"{yb + barH - 1}\" font-size=\"10\" fill=\"currentColor\" opacity=\"0.6\">{vals[si]}</text>") }
                     }
                 }
             </svg>
         </div>;
     }
 
-    // ── Severity: stacked horizontal bar ──────────────────────────────────────
     private RenderFragment RenderSeverityStackedHBar()
     {
-        int    n    = _deptTotals.Count;
-        int    svgH = n * (HBarH + HBarGap) + 20;
+        int n = _deptTotals.Count, svgH = n * (HBarH + HBarGap) + 20;
         string[] sevCols  = { "#E15759", "#EDC948", "#59A14F" };
         string[] sevNames = { "Danger", "Attention", "Safe" };
-
         return @<div style="overflow-x:auto;">
             <div style="display:flex; gap:16px; margin-bottom:8px; flex-wrap:wrap;">
-                @for (int si = 0; si < 3; si++)
-                {
-                    int idx = si;
+                @for (int si = 0; si < 3; si++) { int idx = si;
                     <div style="display:flex; align-items:center; gap:5px; font-size:12px;">
                         <div style="@($"width:12px;height:12px;border-radius:2px;background:{sevCols[idx]};")"></div>
                         <span>@sevNames[idx]</span>
@@ -491,53 +531,40 @@
             <svg width="@HBarWidth" height="@svgH" xmlns="http://www.w3.org/2000/svg">
                 @foreach (var (dept, i) in _deptTotals.Select((d, i) => (d, i)))
                 {
-                    int    y   = i * (HBarH + HBarGap) + 4;
-                    int    midY = y + HBarH / 2 + 4;
-                    var    sv  = _severityData.GetValueOrDefault(dept.Dept, _defaultSev);
+                    int y = i * (HBarH + HBarGap) + 4, midY = y + HBarH / 2 + 4;
+                    var sv = _severityData.GetValueOrDefault(dept.Dept, _defaultSev);
                     double tot = sv.Danger + sv.Attention + sv.Safe; if (tot == 0) tot = 1;
-                    int[]  vals = { sv.Danger, sv.Attention, sv.Safe };
-
+                    int[] vals = { sv.Danger, sv.Attention, sv.Safe };
                     @((MarkupString)$"<text x=\"{HBarLeft - 8}\" y=\"{midY}\" text-anchor=\"end\" font-size=\"12\" fill=\"currentColor\" opacity=\"0.85\">{System.Web.HttpUtility.HtmlEncode(dept.Dept)}</text>")
-
-                    {
-                        int xOff = HBarLeft;
-                        for (int si = 0; si < 3; si++)
-                        {
-                            int segW = (int)(vals[si] / tot * HBarPlot);
-                            if (segW > 0)
-                            {
-                                <rect class="chart-bar-rect"
-                                      x="@xOff" y="@y" width="@segW" height="@HBarH"
-                                      fill="@sevCols[si]"
-                                      @onclick="() => NavigateToDept(dept.Dept)">
-                                    <title>@dept.Dept / @sevNames[si] — @vals[si]</title>
-                                </rect>
-                                if (segW > 22)
-                                {
-                                    int lx = xOff + segW / 2;
-                                    @((MarkupString)$"<text x=\"{lx}\" y=\"{midY}\" text-anchor=\"middle\" font-size=\"10\" fill=\"white\" font-weight=\"600\">{vals[si]}</text>")
-                                }
-                                xOff += segW;
+                    { int xOff = HBarLeft;
+                      for (int si = 0; si < 3; si++) {
+                        int segW = (int)(vals[si] / tot * HBarPlot);
+                        if (segW > 0) {
+                            <rect class="chart-bar-rect" x="@xOff" y="@y" width="@segW" height="@HBarH"
+                                  fill="@sevCols[si]" @onclick="() => NavigateToDept(dept.Dept)">
+                                <title>@dept.Dept / @sevNames[si] — @vals[si]</title>
+                            </rect>
+                            if (segW > 22) { int lx = xOff + segW / 2;
+                                @((MarkupString)$"<text x=\"{lx}\" y=\"{midY}\" text-anchor=\"middle\" font-size=\"10\" fill=\"white\" font-weight=\"600\">{vals[si]}</text>")
                             }
+                            xOff += segW;
                         }
+                      }
                     }
                 }
             </svg>
         </div>;
     }
 
-    // ── Severity: heatmap ─────────────────────────────────────────────────────
     private RenderFragment RenderSeverityHeatmap() =>
         @<div style="overflow-x:auto;">
             <table style="width:100%; border-collapse:separate; border-spacing:4px; table-layout:fixed;">
-                <thead>
-                    <tr>
-                        <th style="text-align:left; padding:4px 8px; font-size:12px; opacity:0.7; width:180px;">Department</th>
-                        <th style="text-align:center; padding:4px 8px; font-size:12px; color:#E15759;">Danger</th>
-                        <th style="text-align:center; padding:4px 8px; font-size:12px; color:#EDC948;">Attention</th>
-                        <th style="text-align:center; padding:4px 8px; font-size:12px; color:#59A14F;">Safe</th>
-                    </tr>
-                </thead>
+                <thead><tr>
+                    <th style="text-align:left; padding:4px 8px; font-size:12px; opacity:0.7; width:180px;">Department</th>
+                    <th style="text-align:center; padding:4px 8px; font-size:12px; color:#E15759;">Danger</th>
+                    <th style="text-align:center; padding:4px 8px; font-size:12px; color:#EDC948;">Attention</th>
+                    <th style="text-align:center; padding:4px 8px; font-size:12px; color:#59A14F;">Safe</th>
+                </tr></thead>
                 <tbody>
                     @foreach (var (dept, i) in _deptTotals.Select((d, i) => (d, i)))
                     {
@@ -549,38 +576,25 @@
                                     @dept.Dept
                                 </div>
                             </td>
-                            <td style="padding:2px;">
-                                <div class="heatmap-cell" style="@($"background:{HeatColor("#E15759", sv.Danger, _maxSeverity)};")" @onclick="() => NavigateToDept(dept.Dept)">@sv.Danger</div>
-                            </td>
-                            <td style="padding:2px;">
-                                <div class="heatmap-cell" style="@($"background:{HeatColor("#EDC948", sv.Attention, _maxSeverity)};")" @onclick="() => NavigateToDept(dept.Dept)">@sv.Attention</div>
-                            </td>
-                            <td style="padding:2px;">
-                                <div class="heatmap-cell" style="@($"background:{HeatColor("#59A14F", sv.Safe, _maxSeverity)};")" @onclick="() => NavigateToDept(dept.Dept)">@sv.Safe</div>
-                            </td>
+                            <td style="padding:2px;"><div class="heatmap-cell" style="@($"background:{HeatColor("#E15759", sv.Danger, _maxSeverity)};")" @onclick="() => NavigateToDept(dept.Dept)">@sv.Danger</div></td>
+                            <td style="padding:2px;"><div class="heatmap-cell" style="@($"background:{HeatColor("#EDC948", sv.Attention, _maxSeverity)};")" @onclick="() => NavigateToDept(dept.Dept)">@sv.Attention</div></td>
+                            <td style="padding:2px;"><div class="heatmap-cell" style="@($"background:{HeatColor("#59A14F", sv.Safe, _maxSeverity)};")" @onclick="() => NavigateToDept(dept.Dept)">@sv.Safe</div></td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>;
 
-    // ── Status: grouped horizontal bar ────────────────────────────────────────
     private RenderFragment RenderStatusGroupedHBar()
     {
-        int    n     = _deptTotals.Count;
-        int    barH  = 18;
-        int    grpH  = barH * 2 + 6;
-        int    gap   = 10;
-        int    svgH  = n * (grpH + gap) + 20;
-        double max   = _maxStatus > 0 ? _maxStatus : 1;
+        int n = _deptTotals.Count, barH = 18, grpH = barH * 2 + 6, gap = 10;
+        int svgH = n * (grpH + gap) + 20;
+        double max = _maxStatus > 0 ? _maxStatus : 1;
         string[] stCols  = { "#4E79A7", "#E15759" };
         string[] stNames = { "Active", "Inactive" };
-
         return @<div style="overflow-x:auto;">
             <div style="display:flex; gap:16px; margin-bottom:8px;">
-                @for (int si = 0; si < 2; si++)
-                {
-                    int idx = si;
+                @for (int si = 0; si < 2; si++) { int idx = si;
                     <div style="display:flex; align-items:center; gap:5px; font-size:12px;">
                         <div style="@($"width:12px;height:12px;border-radius:2px;background:{stCols[idx]};")"></div>
                         <span>@stNames[idx]</span>
@@ -590,46 +604,31 @@
             <svg width="@HBarWidth" height="@svgH" xmlns="http://www.w3.org/2000/svg">
                 @foreach (var (dept, i) in _deptTotals.Select((d, i) => (d, i)))
                 {
-                    int y0   = i * (grpH + gap) + 4;
-                    int midY = y0 + grpH / 2 + 4;
-                    var st   = _statusData.GetValueOrDefault(dept.Dept, _defaultSt);
+                    int y0 = i * (grpH + gap) + 4, midY = y0 + grpH / 2 + 4;
+                    var st = _statusData.GetValueOrDefault(dept.Dept, _defaultSt);
                     int[] vals = { st.Active, st.Inactive };
-
                     @((MarkupString)$"<text x=\"{HBarLeft - 8}\" y=\"{midY}\" text-anchor=\"end\" font-size=\"12\" fill=\"currentColor\" opacity=\"0.85\">{System.Web.HttpUtility.HtmlEncode(dept.Dept)}</text>")
-
-                    @for (int si = 0; si < 2; si++)
-                    {
-                        int yb   = y0 + si * (barH + 2);
-                        int barW = (int)(vals[si] / max * HBarPlot);
-                        <rect class="chart-bar-rect"
-                              x="@HBarLeft" y="@yb" width="@barW" height="@barH"
-                              rx="2" fill="@stCols[si]"
-                              @onclick="() => NavigateToDept(dept.Dept)">
+                    @for (int si = 0; si < 2; si++) {
+                        int yb = y0 + si * (barH + 2), barW = (int)(vals[si] / max * HBarPlot);
+                        <rect class="chart-bar-rect" x="@HBarLeft" y="@yb" width="@barW" height="@barH"
+                              rx="2" fill="@stCols[si]" @onclick="() => NavigateToDept(dept.Dept)">
                             <title>@dept.Dept / @stNames[si] — @vals[si]</title>
                         </rect>
-                        @if (barW > 0)
-                        {
-                            @((MarkupString)$"<text x=\"{HBarLeft + barW + 4}\" y=\"{yb + barH - 1}\" font-size=\"11\" fill=\"currentColor\" opacity=\"0.6\">{vals[si]}</text>")
-                        }
+                        @if (barW > 0) { @((MarkupString)$"<text x=\"{HBarLeft + barW + 4}\" y=\"{yb + barH - 1}\" font-size=\"11\" fill=\"currentColor\" opacity=\"0.6\">{vals[si]}</text>") }
                     }
                 }
             </svg>
         </div>;
     }
 
-    // ── Status: stacked horizontal bar ────────────────────────────────────────
     private RenderFragment RenderStatusStackedHBar()
     {
-        int    n    = _deptTotals.Count;
-        int    svgH = n * (HBarH + HBarGap) + 20;
+        int n = _deptTotals.Count, svgH = n * (HBarH + HBarGap) + 20;
         string[] stCols  = { "#4E79A7", "#E15759" };
         string[] stNames = { "Active", "Inactive" };
-
         return @<div style="overflow-x:auto;">
             <div style="display:flex; gap:16px; margin-bottom:8px;">
-                @for (int si = 0; si < 2; si++)
-                {
-                    int idx = si;
+                @for (int si = 0; si < 2; si++) { int idx = si;
                     <div style="display:flex; align-items:center; gap:5px; font-size:12px;">
                         <div style="@($"width:12px;height:12px;border-radius:2px;background:{stCols[idx]};")"></div>
                         <span>@stNames[idx]</span>
@@ -639,124 +638,76 @@
             <svg width="@HBarWidth" height="@svgH" xmlns="http://www.w3.org/2000/svg">
                 @foreach (var (dept, i) in _deptTotals.Select((d, i) => (d, i)))
                 {
-                    int    y    = i * (HBarH + HBarGap) + 4;
-                    int    midY = y + HBarH / 2 + 4;
-                    var    st   = _statusData.GetValueOrDefault(dept.Dept, _defaultSt);
-                    double tot  = st.Active + st.Inactive; if (tot == 0) tot = 1;
-                    int[]  vals = { st.Active, st.Inactive };
-
+                    int y = i * (HBarH + HBarGap) + 4, midY = y + HBarH / 2 + 4;
+                    var st = _statusData.GetValueOrDefault(dept.Dept, _defaultSt);
+                    double tot = st.Active + st.Inactive; if (tot == 0) tot = 1;
+                    int[] vals = { st.Active, st.Inactive };
                     @((MarkupString)$"<text x=\"{HBarLeft - 8}\" y=\"{midY}\" text-anchor=\"end\" font-size=\"12\" fill=\"currentColor\" opacity=\"0.85\">{System.Web.HttpUtility.HtmlEncode(dept.Dept)}</text>")
-
-                    {
-                        int xOff = HBarLeft;
-                        for (int si = 0; si < 2; si++)
-                        {
-                            int segW = (int)(vals[si] / tot * HBarPlot);
-                            if (segW > 0)
-                            {
-                                <rect class="chart-bar-rect"
-                                      x="@xOff" y="@y" width="@segW" height="@HBarH"
-                                      fill="@stCols[si]"
-                                      @onclick="() => NavigateToDept(dept.Dept)">
-                                    <title>@dept.Dept / @stNames[si] — @vals[si]</title>
-                                </rect>
-                                if (segW > 24)
-                                {
-                                    int lx = xOff + segW / 2;
-                                    @((MarkupString)$"<text x=\"{lx}\" y=\"{midY}\" text-anchor=\"middle\" font-size=\"10\" fill=\"white\" font-weight=\"600\">{vals[si]}</text>")
-                                }
-                                xOff += segW;
+                    { int xOff = HBarLeft;
+                      for (int si = 0; si < 2; si++) {
+                        int segW = (int)(vals[si] / tot * HBarPlot);
+                        if (segW > 0) {
+                            <rect class="chart-bar-rect" x="@xOff" y="@y" width="@segW" height="@HBarH"
+                                  fill="@stCols[si]" @onclick="() => NavigateToDept(dept.Dept)">
+                                <title>@dept.Dept / @stNames[si] — @vals[si]</title>
+                            </rect>
+                            if (segW > 24) { int lx = xOff + segW / 2;
+                                @((MarkupString)$"<text x=\"{lx}\" y=\"{midY}\" text-anchor=\"middle\" font-size=\"10\" fill=\"white\" font-weight=\"600\">{vals[si]}</text>")
                             }
+                            xOff += segW;
                         }
+                      }
                     }
                 }
             </svg>
         </div>;
     }
 
-    // ── Status: diverging bar ─────────────────────────────────────────────────
     private RenderFragment RenderDivergingBar()
     {
-        int    n      = _deptTotals.Count;
-        int    svgH   = n * (HBarH + HBarGap) + 30;
-        int    midX   = HBarLeft + HBarPlot / 2;
-        double halfW  = HBarPlot / 2.0;
+        int n = _deptTotals.Count, svgH = n * (HBarH + HBarGap) + 30;
+        int midX = HBarLeft + HBarPlot / 2;
+        double halfW = HBarPlot / 2.0;
         double maxVal = _deptTotals.Count > 0
             ? _deptTotals.Max(d => (double)Math.Max(
                 _statusData.GetValueOrDefault(d.Dept, _defaultSt).Active,
                 _statusData.GetValueOrDefault(d.Dept, _defaultSt).Inactive))
             : 1;
         if (maxVal == 0) maxVal = 1;
-
         return @<div style="overflow-x:auto;">
             <div style="display:flex; gap:16px; margin-bottom:8px;">
-                <div style="display:flex; align-items:center; gap:5px; font-size:12px;">
-                    <div style="width:12px;height:12px;border-radius:2px;background:#E15759;"></div>
-                    <span>Inactive (left)</span>
-                </div>
-                <div style="display:flex; align-items:center; gap:5px; font-size:12px;">
-                    <div style="width:12px;height:12px;border-radius:2px;background:#4E79A7;"></div>
-                    <span>Active (right)</span>
-                </div>
+                <div style="display:flex; align-items:center; gap:5px; font-size:12px;"><div style="width:12px;height:12px;border-radius:2px;background:#E15759;"></div><span>Inactive (left)</span></div>
+                <div style="display:flex; align-items:center; gap:5px; font-size:12px;"><div style="width:12px;height:12px;border-radius:2px;background:#4E79A7;"></div><span>Active (right)</span></div>
             </div>
             <svg width="@HBarWidth" height="@svgH" xmlns="http://www.w3.org/2000/svg">
                 <line x1="@midX" y1="0" x2="@midX" y2="@svgH" stroke="currentColor" stroke-width="1" opacity="0.25"/>
-                @((MarkupString)$"<text x=\"{midX}\" y=\"{svgH - 4}\" text-anchor=\"middle\" font-size=\"10\" opacity=\"0.4\" fill=\"currentColor\">0</text>")
-
                 @foreach (var (dept, i) in _deptTotals.Select((d, i) => (d, i)))
                 {
-                    int    y    = i * (HBarH + HBarGap) + 4;
-                    int    midY = y + HBarH / 2 + 4;
-                    var    st   = _statusData.GetValueOrDefault(dept.Dept, _defaultSt);
-                    int    inW  = (int)(st.Inactive / maxVal * halfW);
-                    int    acW  = (int)(st.Active   / maxVal * halfW);
-
+                    int y = i * (HBarH + HBarGap) + 4, midY = y + HBarH / 2 + 4;
+                    var st = _statusData.GetValueOrDefault(dept.Dept, _defaultSt);
+                    int inW = (int)(st.Inactive / maxVal * halfW), acW = (int)(st.Active / maxVal * halfW);
                     @((MarkupString)$"<text x=\"{HBarLeft - 8}\" y=\"{midY}\" text-anchor=\"end\" font-size=\"12\" fill=\"currentColor\" opacity=\"0.85\">{System.Web.HttpUtility.HtmlEncode(dept.Dept)}</text>")
-
-                    @if (inW > 0)
-                    {
-                        <rect class="chart-bar-rect"
-                              x="@(midX - inW)" y="@y" width="@inW" height="@HBarH"
-                              rx="2" fill="#E15759"
-                              @onclick="() => NavigateToDept(dept.Dept)">
-                            <title>@dept.Dept — Inactive: @st.Inactive</title>
-                        </rect>
-                        @if (inW > 20)
-                        {
-                            int lx = midX - inW / 2;
-                            @((MarkupString)$"<text x=\"{lx}\" y=\"{midY}\" text-anchor=\"middle\" font-size=\"10\" fill=\"white\" font-weight=\"600\">{st.Inactive}</text>")
-                        }
+                    @if (inW > 0) {
+                        <rect class="chart-bar-rect" x="@(midX - inW)" y="@y" width="@inW" height="@HBarH" rx="2" fill="#E15759" @onclick="() => NavigateToDept(dept.Dept)"><title>@dept.Dept — Inactive: @st.Inactive</title></rect>
+                        @if (inW > 20) { @((MarkupString)$"<text x=\"{midX - inW/2}\" y=\"{midY}\" text-anchor=\"middle\" font-size=\"10\" fill=\"white\" font-weight=\"600\">{st.Inactive}</text>") }
                     }
-                    @if (acW > 0)
-                    {
-                        <rect class="chart-bar-rect"
-                              x="@midX" y="@y" width="@acW" height="@HBarH"
-                              rx="2" fill="#4E79A7"
-                              @onclick="() => NavigateToDept(dept.Dept)">
-                            <title>@dept.Dept — Active: @st.Active</title>
-                        </rect>
-                        @if (acW > 20)
-                        {
-                            int lx = midX + acW / 2;
-                            @((MarkupString)$"<text x=\"{lx}\" y=\"{midY}\" text-anchor=\"middle\" font-size=\"10\" fill=\"white\" font-weight=\"600\">{st.Active}</text>")
-                        }
+                    @if (acW > 0) {
+                        <rect class="chart-bar-rect" x="@midX" y="@y" width="@acW" height="@HBarH" rx="2" fill="#4E79A7" @onclick="() => NavigateToDept(dept.Dept)"><title>@dept.Dept — Active: @st.Active</title></rect>
+                        @if (acW > 20) { @((MarkupString)$"<text x=\"{midX + acW/2}\" y=\"{midY}\" text-anchor=\"middle\" font-size=\"10\" fill=\"white\" font-weight=\"600\">{st.Active}</text>") }
                     }
                 }
             </svg>
         </div>;
     }
 
-    // ── Status: heatmap ───────────────────────────────────────────────────────
     private RenderFragment RenderStatusHeatmap() =>
         @<div style="overflow-x:auto;">
             <table style="width:100%; border-collapse:separate; border-spacing:4px; table-layout:fixed;">
-                <thead>
-                    <tr>
-                        <th style="text-align:left; padding:4px 8px; font-size:12px; opacity:0.7; width:180px;">Department</th>
-                        <th style="text-align:center; padding:4px 8px; font-size:12px; color:#4E79A7;">Active</th>
-                        <th style="text-align:center; padding:4px 8px; font-size:12px; color:#E15759;">Inactive</th>
-                    </tr>
-                </thead>
+                <thead><tr>
+                    <th style="text-align:left; padding:4px 8px; font-size:12px; opacity:0.7; width:180px;">Department</th>
+                    <th style="text-align:center; padding:4px 8px; font-size:12px; color:#4E79A7;">Active</th>
+                    <th style="text-align:center; padding:4px 8px; font-size:12px; color:#E15759;">Inactive</th>
+                </tr></thead>
                 <tbody>
                     @foreach (var (dept, i) in _deptTotals.Select((d, i) => (d, i)))
                     {
@@ -768,12 +719,8 @@
                                     @dept.Dept
                                 </div>
                             </td>
-                            <td style="padding:2px;">
-                                <div class="heatmap-cell" style="@($"background:{HeatColor("#4E79A7", st.Active, _maxStatus)};")" @onclick="() => NavigateToDept(dept.Dept)">@st.Active</div>
-                            </td>
-                            <td style="padding:2px;">
-                                <div class="heatmap-cell" style="@($"background:{HeatColor("#E15759", st.Inactive, _maxStatus)};")" @onclick="() => NavigateToDept(dept.Dept)">@st.Inactive</div>
-                            </td>
+                            <td style="padding:2px;"><div class="heatmap-cell" style="@($"background:{HeatColor("#4E79A7", st.Active, _maxStatus)};")" @onclick="() => NavigateToDept(dept.Dept)">@st.Active</div></td>
+                            <td style="padding:2px;"><div class="heatmap-cell" style="@($"background:{HeatColor("#E15759", st.Inactive, _maxStatus)};")" @onclick="() => NavigateToDept(dept.Dept)">@st.Inactive</div></td>
                         </tr>
                     }
                 </tbody>
@@ -781,88 +728,180 @@
         </div>;
 
     // ══════════════════════════════════════════════════════════════════════════
-    //  TRIAL RENDERERS (remaining experimental charts)
+    //  FLAG TYPES RENDERERS
     // ══════════════════════════════════════════════════════════════════════════
 
-    // Trial 1 ── Treemap
-    private RenderFragment RenderTreemap()
+    private RenderFragment RenderFlagTypesGroupedHBar()
     {
-        const int W = 560, H = 300;
-        double total = _deptTotals.Sum(d => d.Total); if (total == 0) total = 1;
-        var items = _deptTotals.Select((d, i) => (d.Dept, d.Total, i)).ToList();
-        var rects = new List<(int x, int y, int w, int h, string dept, int val, int idx)>();
-        int yOff = 0;
-        foreach (var chunk in items.Chunk(3))
+        int n = _deptTotals.Count, barH = 13, grpH = barH * 3 + 6, gap = 10;
+        int svgH = n * (grpH + gap) + 20;
+        double max = _maxFlagTypes > 0 ? _maxFlagTypes : 1;
+
+        return @<div style="overflow-x:auto;">
+            <div style="display:flex; gap:16px; margin-bottom:8px; flex-wrap:wrap;">
+                @for (int fi = 0; fi < 3; fi++) { int idx = fi;
+                    <div style="display:flex; align-items:center; gap:5px; font-size:12px;">
+                        <div style="@($"width:12px;height:12px;border-radius:2px;background:{FlagTypeCols[idx]};")"></div>
+                        <span>@FlagTypeNames[idx]</span>
+                    </div>
+                }
+            </div>
+            <svg width="@HBarWidth" height="@svgH" xmlns="http://www.w3.org/2000/svg">
+                @foreach (var (dept, i) in _deptTotals.Select((d, i) => (d, i)))
+                {
+                    int y0 = i * (grpH + gap) + 4, midY = y0 + grpH / 2 + 4;
+                    var f = _flagTypesData.GetValueOrDefault(dept.Dept, _defaultFlag);
+                    int[] vals = { f.InactivePrivileged, f.InactiveAccess, f.ElevatedAccess };
+                    @((MarkupString)$"<text x=\"{HBarLeft - 8}\" y=\"{midY}\" text-anchor=\"end\" font-size=\"12\" fill=\"currentColor\" opacity=\"0.85\">{System.Web.HttpUtility.HtmlEncode(dept.Dept)}</text>")
+                    @for (int fi = 0; fi < 3; fi++) {
+                        int yb = y0 + fi * (barH + 2), barW = (int)(vals[fi] / max * HBarPlot);
+                        <rect class="chart-bar-rect" x="@HBarLeft" y="@yb" width="@barW" height="@barH"
+                              rx="2" fill="@FlagTypeCols[fi]" @onclick="() => NavigateToDept(dept.Dept)">
+                            <title>@dept.Dept / @FlagTypeNames[fi] — @vals[fi]</title>
+                        </rect>
+                        @if (barW > 0) { @((MarkupString)$"<text x=\"{HBarLeft + barW + 4}\" y=\"{yb + barH - 1}\" font-size=\"10\" fill=\"currentColor\" opacity=\"0.6\">{vals[fi]}</text>") }
+                    }
+                }
+            </svg>
+        </div>;
+    }
+
+    private RenderFragment RenderFlagTypesStackedHBar()
+    {
+        int n = _deptTotals.Count, svgH = n * (HBarH + HBarGap) + 20;
+
+        return @<div style="overflow-x:auto;">
+            <div style="display:flex; gap:16px; margin-bottom:8px; flex-wrap:wrap;">
+                @for (int fi = 0; fi < 3; fi++) { int idx = fi;
+                    <div style="display:flex; align-items:center; gap:5px; font-size:12px;">
+                        <div style="@($"width:12px;height:12px;border-radius:2px;background:{FlagTypeCols[idx]};")"></div>
+                        <span>@FlagTypeNames[idx]</span>
+                    </div>
+                }
+            </div>
+            <svg width="@HBarWidth" height="@svgH" xmlns="http://www.w3.org/2000/svg">
+                @foreach (var (dept, i) in _deptTotals.Select((d, i) => (d, i)))
+                {
+                    int y = i * (HBarH + HBarGap) + 4, midY = y + HBarH / 2 + 4;
+                    var f = _flagTypesData.GetValueOrDefault(dept.Dept, _defaultFlag);
+                    double tot = f.InactivePrivileged + f.InactiveAccess + f.ElevatedAccess; if (tot == 0) tot = 1;
+                    int[] vals = { f.InactivePrivileged, f.InactiveAccess, f.ElevatedAccess };
+                    @((MarkupString)$"<text x=\"{HBarLeft - 8}\" y=\"{midY}\" text-anchor=\"end\" font-size=\"12\" fill=\"currentColor\" opacity=\"0.85\">{System.Web.HttpUtility.HtmlEncode(dept.Dept)}</text>")
+                    { int xOff = HBarLeft;
+                      for (int fi = 0; fi < 3; fi++) {
+                        int segW = (int)(vals[fi] / tot * HBarPlot);
+                        if (segW > 0) {
+                            <rect class="chart-bar-rect" x="@xOff" y="@y" width="@segW" height="@HBarH"
+                                  fill="@FlagTypeCols[fi]" @onclick="() => NavigateToDept(dept.Dept)">
+                                <title>@dept.Dept / @FlagTypeNames[fi] — @vals[fi]</title>
+                            </rect>
+                            if (segW > 22) { int lx = xOff + segW / 2;
+                                @((MarkupString)$"<text x=\"{lx}\" y=\"{midY}\" text-anchor=\"middle\" font-size=\"10\" fill=\"white\" font-weight=\"600\">{vals[fi]}</text>")
+                            }
+                            xOff += segW;
+                        }
+                      }
+                    }
+                }
+            </svg>
+        </div>;
+    }
+
+    private RenderFragment RenderFlagTypesHeatmap() =>
+        @<div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse:separate; border-spacing:4px; table-layout:fixed;">
+                <thead><tr>
+                    <th style="text-align:left; padding:4px 8px; font-size:12px; opacity:0.7; width:180px;">Department</th>
+                    <th style="text-align:center; padding:4px 8px; font-size:12px; color:#ef4444;">Inactive + Privileged</th>
+                    <th style="text-align:center; padding:4px 8px; font-size:12px; color:#f59e0b;">Inactive + Access</th>
+                    <th style="text-align:center; padding:4px 8px; font-size:12px; color:#3b82f6;">Elevated Access</th>
+                </tr></thead>
+                <tbody>
+                    @foreach (var (dept, i) in _deptTotals.Select((d, i) => (d, i)))
+                    {
+                        var f = _flagTypesData.GetValueOrDefault(dept.Dept, _defaultFlag);
+                        <tr>
+                            <td style="padding:2px 8px; font-size:13px;">
+                                <div style="display:flex; align-items:center; gap:6px;">
+                                    <div style="@($"width:8px;height:8px;border-radius:50%;background:{GetColor(i)};")"></div>
+                                    @dept.Dept
+                                </div>
+                            </td>
+                            <td style="padding:2px;"><div class="heatmap-cell" style="@($"background:{HeatColor("#ef4444", f.InactivePrivileged, _maxFlagTypes)};")" @onclick="() => NavigateToDept(dept.Dept)">@f.InactivePrivileged</div></td>
+                            <td style="padding:2px;"><div class="heatmap-cell" style="@($"background:{HeatColor("#f59e0b", f.InactiveAccess, _maxFlagTypes)};")" @onclick="() => NavigateToDept(dept.Dept)">@f.InactiveAccess</div></td>
+                            <td style="padding:2px;"><div class="heatmap-cell" style="@($"background:{HeatColor("#3b82f6", f.ElevatedAccess, _maxFlagTypes)};")" @onclick="() => NavigateToDept(dept.Dept)">@f.ElevatedAccess</div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>;
+private RenderFragment RenderFlagTypesPie()
+{
+    double totalPrivileged = _flagTypesData.Values.Sum(f => f.InactivePrivileged);
+    double totalAccess     = _flagTypesData.Values.Sum(f => f.InactiveAccess);
+    double totalElevated   = _flagTypesData.Values.Sum(f => f.ElevatedAccess);
+    double tot = totalPrivileged + totalAccess + totalElevated;
+    if (tot == 0) tot = 1;
+
+    int cx = 260, cy = 260, r = 240;
+    var slices = new List<(string path, string col, string label, double val)>();
+    double angle = -Math.PI / 2;
+
+    (double count, string col, string label)[] segments =
+    {
+        (totalPrivileged, FlagTypeCols[0], FlagTypeNames[0]),
+        (totalAccess,     FlagTypeCols[1], FlagTypeNames[1]),
+        (totalElevated,   FlagTypeCols[2], FlagTypeNames[2]),
+    };
+
+    foreach (var (count, col, label) in segments)
+    {
+        if (count == 0) continue;
+        double sweep = count / tot * 2 * Math.PI;
+        double x1 = cx + r * Math.Cos(angle),         y1 = cy + r * Math.Sin(angle);
+        double x2 = cx + r * Math.Cos(angle + sweep),  y2 = cy + r * Math.Sin(angle + sweep);
+        int large = sweep > Math.PI ? 1 : 0;
+        slices.Add(($"M{cx},{cy} L{x1:F2},{y1:F2} A{r},{r} 0 {large},1 {x2:F2},{y2:F2} Z", col, label, count));
+        angle += sweep;
+    }
+
+    return @<svg width="540" height="540" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+        @foreach (var s in slices)
         {
-            int rowH   = H / (int)Math.Ceiling(items.Count / 3.0);
-            int xOff   = 0;
-            int rowTot = chunk.Sum(c => c.Total);
-            foreach (var item in chunk)
-            {
-                int w = rowTot > 0 ? (int)((double)item.Total / rowTot * W) : 0;
-                rects.Add((xOff, yOff, w, rowH, item.Dept, item.Total, item.i));
-                xOff += w;
-            }
-            yOff += rowH;
+            <path class="pie-slice" d="@s.path" fill="@s.col"
+                  stroke="var(--mud-palette-surface)" stroke-width="2">
+                <title>@s.label — @s.val (@((s.val / tot * 100).ToString("F1"))%)</title>
+            </path>
         }
+    </svg>;
+}
 
-        return @<svg width="@W" height="@H" xmlns="http://www.w3.org/2000/svg">
-            @foreach (var r in rects)
-            {
-                <rect x="@(r.x+1)" y="@(r.y+1)" width="@(r.w-2)" height="@(r.h-2)"
-                      rx="3" fill="@GetColor(r.idx)" opacity="0.85" style="cursor:pointer;"
-                      @onclick="() => NavigateToDept(r.dept)">
-                    <title>@r.dept — @r.val</title>
-                </rect>
-                @if (r.w > 40 && r.h > 20)
-                {
-                    string label = r.dept.Length > 10 ? r.dept[..10] + "…" : r.dept;
-                    int    lx    = r.x + r.w / 2;
-                    @((MarkupString)$"<text x=\"{lx}\" y=\"{r.y + r.h/2 - 4}\" text-anchor=\"middle\" font-size=\"11\" fill=\"white\" font-weight=\"600\" style=\"pointer-events:none\">{System.Web.HttpUtility.HtmlEncode(label)}</text>")
-                    @((MarkupString)$"<text x=\"{lx}\" y=\"{r.y + r.h/2 + 10}\" text-anchor=\"middle\" font-size=\"10\" fill=\"white\" opacity=\"0.8\" style=\"pointer-events:none\">{r.val}</text>")
-                }
-            }
-        </svg>;
-    }
+private RenderFragment RenderFlagTypesPieLegend()
+{
+    double totalPrivileged = _flagTypesData.Values.Sum(f => f.InactivePrivileged);
+    double totalAccess     = _flagTypesData.Values.Sum(f => f.InactiveAccess);
+    double totalElevated   = _flagTypesData.Values.Sum(f => f.ElevatedAccess);
+    double tot = totalPrivileged + totalAccess + totalElevated;
+    if (tot == 0) tot = 1;
 
-    // Trial 2 ── Bubble chart
-    private RenderFragment RenderBubbleChart()
+    (double count, string col, string label)[] segments =
     {
-        const int W = 560, H = 300;
-        int    n    = _deptTotals.Count;
-        double maxV = _maxInactive > 0 ? _maxInactive : 1;
-        const double maxR = 45, minR = 8;
-        int cols  = (int)Math.Ceiling(Math.Sqrt(n));
-        int rows  = (int)Math.Ceiling((double)n / cols);
-        int cellW = W / Math.Max(cols, 1);
-        int cellH = H / Math.Max(rows, 1);
+        (totalPrivileged, FlagTypeCols[0], FlagTypeNames[0]),
+        (totalAccess,     FlagTypeCols[1], FlagTypeNames[1]),
+        (totalElevated,   FlagTypeCols[2], FlagTypeNames[2]),
+    };
 
-        return @<svg width="@W" height="@H" xmlns="http://www.w3.org/2000/svg">
-            @foreach (var (dept, i) in _deptTotals.Select((d, i) => (d, i)))
-            {
-                int    col = i % cols;
-                int    row = i / cols;
-                int    cx  = col * cellW + cellW / 2;
-                int    cy  = row * cellH + cellH / 2;
-                int    rad = (int)(minR + (dept.Total / maxV) * (maxR - minR));
-
-                <circle cx="@cx" cy="@cy" r="@rad"
-                        fill="@GetColor(i)" opacity="0.82"
-                        style="cursor:pointer;"
-                        @onclick="() => NavigateToDept(dept.Dept)">
-                    <title>@dept.Dept — @dept.Total inactive</title>
-                </circle>
-                @if (rad > 18)
-                {
-                    string label = dept.Dept.Length > 8 ? dept.Dept[..8] + "…" : dept.Dept;
-                    @((MarkupString)$"<text x=\"{cx}\" y=\"{cy - 3}\" text-anchor=\"middle\" font-size=\"10\" fill=\"white\" font-weight=\"600\" style=\"pointer-events:none\">{System.Web.HttpUtility.HtmlEncode(label)}</text>")
-                    @((MarkupString)$"<text x=\"{cx}\" y=\"{cy + 11}\" text-anchor=\"middle\" font-size=\"10\" fill=\"white\" opacity=\"0.85\" style=\"pointer-events:none\">{dept.Total}</text>")
-                }
-                else if (rad > 10)
-                {
-                    @((MarkupString)$"<text x=\"{cx}\" y=\"{cy + 4}\" text-anchor=\"middle\" font-size=\"9\" fill=\"white\" style=\"pointer-events:none\">{dept.Total}</text>")
-                }
-            }
-        </svg>;
-    }
+    return @<div style="display:flex; flex-direction:column; gap:10px; padding:8px 0; justify-content:center;">
+        @foreach (var (count, col, label) in segments)
+        {
+            <div style="display:flex; align-items:center; gap:8px; font-size:13px;">
+                <div style="@($"width:14px;height:14px;border-radius:3px;background:{col};flex-shrink:0;")"></div>
+                <span style="opacity:0.85;">@label</span>
+                <span style="opacity:0.55; margin-left:auto; padding-left:16px;">
+                    @count (@((count / tot * 100).ToString("F1"))%)
+                </span>
+            </div>
+        }
+    </div>;
+}
 }
